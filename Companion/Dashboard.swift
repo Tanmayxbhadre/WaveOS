@@ -189,6 +189,9 @@ struct Dashboard: View {
                             .font(.body.monospacedDigit()).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
                     }.frame(height:32)
                 }
+                if !w.backgroundResult.isEmpty && w.backgroundResult != w.faceStatus {
+                    Text(w.backgroundResult).font(.callout).textSelection(.enabled)
+                }
                 if let pairs=w.backgrounds, !pairs.isEmpty {
                     ScrollView {
                         Text(pairs.map(\.label).joined(separator:"\n"))
@@ -202,7 +205,10 @@ struct Dashboard: View {
                     Spacer()
                     Button("Preview on Mac"){w.faces=false;openWindow(id:"collection")}.foregroundStyle(.secondary)
                 }
-            }.padding(24).frame(width:470)
+            }.padding(24).frame(width:490)
+            .task(id:w.heartReady && !w.listening && !w.changing && !w.fetching) {
+                if w.faces && w.canReadFaces { w.readFaces() }
+            }
             .alert("Switch to face #\(w.selection ?? 0)?",isPresented:Binding(get:{w.selection != nil},set:{if !$0 {w.selection=nil}}),presenting:w.selection){ id in
                 Button("Switch"){w.selectFace(id)}
                 Button("Cancel",role:.cancel){}

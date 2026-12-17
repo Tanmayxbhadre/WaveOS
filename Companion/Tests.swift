@@ -67,6 +67,23 @@ import Foundation
         precondition(Faces.images(mappings) == nil)
         w.backgrounds=Faces.backgrounds(mappings); w.clear()
         precondition(w.backgrounds == nil)
-        print("All 63 checks passed")
+        var check=BackgroundCheck()
+        check.observe(Data([130,13]))
+        precondition(check.headers.isEmpty && check.timeout.contains("never sent"))
+        check.sent=true
+        precondition(check.timeout.contains("No write acknowledgement"))
+        check.acknowledged=true
+        precondition(check.timeout.contains("write acknowledged"))
+        for frame in [[130,22],[130],[],[129,47,99],[129,47,17]] as [[UInt8]] { check.observe(Data(frame)) }
+        precondition(check.headers == ["81 2F"])
+        for n in UInt8(1)...10 { check.observe(Data([130,n])) }
+        precondition(check.headers.count==4)
+        w.backgroundResult="test"; w.clear()
+        precondition(w.backgroundResult.isEmpty && !w.canReadFaces)
+        w.heartReady=true
+        precondition(w.canReadFaces)
+        w.fetching=true
+        precondition(!w.canReadFaces)
+        print("All 71 checks passed")
     }
 }

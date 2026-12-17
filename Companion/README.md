@@ -1,4 +1,4 @@
-# WaveOS Companion 0.7
+# WaveOS Companion 0.8
 
 Made for the Apple silicon Mac and your Wave Neo Plus. Requires macOS 14 or newer. The bundled app is locally signed and has no Apple notarization. To rebuild from the included source with Apple Command Line Tools, open Terminal in this folder and run:
 
@@ -38,3 +38,7 @@ Reference [GetImageIdListReq](https://github.com/MinatiScape/boat-crest/blob/mas
 In Faces, click Read backgrounds. The optional query sends 02 16 04 00. The decoder expects one 82 16 frame with a count and little-endian face/image ID pairs. The count is a working assumption. Unknown frames and timeouts are inconclusive. The displayed pairs are the last successful read, cleared on disconnect or a new query. They do not establish upload permissions. Example mappings in tests are synthetic.
 
 SDK references for [request](https://github.com/MinatiScape/boat-crest/blob/master/sources/com/coveiot/sdk/ble/api/request/GetWatchfaceBackgroundReq.java), [response](https://github.com/MinatiScape/boat-crest/blob/master/sources/com/coveiot/sdk/ble/api/response/GetWatchfaceBackgroundRes.java) and [field order](https://github.com/MinatiScape/boat-crest/blob/master/sources/com/coveiot/sdk/ble/api/model/BleWatchFaceBackgroundInfo.java).
+
+### Background diagnostics in 0.8
+
+Faces requests the current face and list when opened and ready. Wait for this to finish, then choose Read backgrounds once. After 12 seconds without a matching reply, the status distinguishes a request that was never sent, missing Bluetooth write acknowledgement and an acknowledged write. An acknowledgement alone does not confirm firmware support. Up to four distinct two-byte notification headers may appear, including unrelated live activity. The diagnostic stores no notification payload. Reading image IDs leaves the background result visible. No image is uploaded or deleted.

@@ -2,6 +2,24 @@ import Foundation
 import CoreBluetooth
 import Combine
 
+struct BackgroundCheck {
+    var sent=false
+    var acknowledged=false
+    private(set) var headers=[String]()
+    mutating func observe(_ d:Data) {
+        guard sent, d.count>=2, !d.starts(with:[130,22]) else { return }
+        let header=d.prefix(2).map{String(format:"%02X",$0)}.joined(separator:" ")
+        guard headers.count<4, !headers.contains(header) else { return }
+        headers.append(header)
+    }
+    var timeout:String {
+        guard sent else { return "Background request was never sent. Reconnect." }
+        let delivery=acknowledged ? "Bluetooth write acknowledged." : "No write acknowledgement."
+        let traffic=headers.isEmpty ? "No other headers seen." : "Other headers: "+headers.joined(separator:", ")
+        return delivery+" No matching reply. "+traffic
+    }
+}
+
 enum Faces {
     static func current(_ d:Data) -> Int? {
         let b=Array(d)
@@ -129,9 +147,15 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     }
     @Published var imageIDs:[Int]?
     @Published var backgrounds:[Faces.Background]?
+    @Published var backgroundResult=""
+    private var check=BackgroundCheck()
+    private var faceSerial=0
+    var canReadFaces:Bool { heartReady && !listening && !changing && !fetching && !faceBusy }
     func readBackgrounds() {
         guard heartReady, !listening, !changing, !faceBusy, !fetching, device != nil, rx != nil, tx != nil else { return }
         backgrounds=nil
+        backgroundResult=""
+        check=BackgroundCheck()
         askFace(22)
     }
     func readImages() {
@@ -153,12 +177,12 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     private func askFace(_ cmd:UInt8) {
         guard let tx = tx, let p = device else { endFaces("Reconnect and retry."); return }
         faceTimer?.invalidate()
-        expected = cmd; faceBusy = true
+        faceSerial += 1; expected = cmd; faceBusy = true
         faceStatus = cmd == 22 ? "Reading backgrounds…" : cmd == 19 ? "Reading image IDs…" : cmd == 13 ? "Reading installed faces…" : cmd == 15 ? "Checking current face…" : "Switching face…"
-        faceTimer = Timer.scheduledTimer(withTimeInterval:6,repeats:false){ [weak self] _ in
+        faceTimer = Timer.scheduledTimer(withTimeInterval:cmd == 22 ? 12 : 6,repeats:false){ [weak self] _ in
             guard let self else { return }
             if self.expected == 143 { self.askFace(15) }
-            else if self.expected == 22 { self.endFaces("No background reply. Support is unconfirmed.") }
+            else if self.expected == 22 { self.endFaces(self.check.timeout) }
             else if self.expected == 19 { self.endFaces("No image list received. This firmware may not support the request.") }
             else if self.expected == 15 && self.requestedFace == nil { self.askFace(13) }
             else { self.endFaces("No reply. Wake the watch and refresh.") }
@@ -172,10 +196,12 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
             guard let id=requestedFace, let packet=Faces.select(id,from:faceIDs) else { endFaces("Unavailable face"); return }
             data=packet
         }
-        pendingWrites.append("face")
+        if expected == 22 { check.sent=true }
+        pendingWrites.append("face-\(faceSerial)")
         p.writeValue(data,for:rx,type:.withResponse)
     }
     private func endFaces(_ text:String) {
+        if expected == 22 { backgroundResult=text }
         faceTimer?.invalidate(); expected=0; faceBusy=false; requestedFace=nil
         faceStatus=text; log(text)
     }
@@ -249,7 +275,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     }
     func clear() {
         faceTimer?.invalidate(); faceBusy=false; expected=0; requestedFace=nil
-        backgrounds=nil; imageIDs=nil; faceIDs=[]; activeFace=nil; faceStatus="Read the installed faces from your watch."
+        backgroundResult=""; check=BackgroundCheck(); backgrounds=nil; imageIDs=nil; faceIDs=[]; activeFace=nil; faceStatus="Read the installed faces from your watch."
         deadline?.invalidate(); poll?.invalidate(); stale?.invalidate(); retry?.invalidate()
         activityTimer?.invalidate(); firstSync = false; stream = false; fetching = false
         pendingWrites = []; activity = nil; activityStatus = "Waiting for watch"
@@ -478,7 +504,12 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         guard p === device, ch === rx else { return }
         guard !pendingWrites.isEmpty else { return }
         let kind = pendingWrites.removeFirst()
-        if kind == "face" { if let e=error, faceBusy { endFaces(e.localizedDescription) };return }
+        if kind.hasPrefix("face-") {
+            guard faceBusy, kind == "face-\(faceSerial)" else { return }
+            if let e=error { endFaces(e.localizedDescription) }
+            else if expected == 22 { check.acknowledged=true }
+            return
+        }
         if kind == "activity" { if let e = error, fetching { log(e.localizedDescription); endSync(nil) } else { log("Activity request delivered") }; return }
         if let e = error {
             if kind == "start" && listening { finish("Start failed. " + e.localizedDescription) }
@@ -510,6 +541,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         case "2A37":
             if let bpm = Packet.pulse(d) { receive(bpm) }
         case Packet.tx:
+            if faceBusy && expected == 22 { check.observe(d) }
             if faceBusy && d.starts(with:[130,expected]) { faceReply(d);return }
             if stream {
                 if let total = Activity.parse(d) { endSync(total) }
