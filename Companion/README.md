@@ -1,4 +1,4 @@
-# WaveOS Companion 0.9
+# WaveOS Companion 0.10
 
 Made for the Apple silicon Mac and your Wave Neo Plus. Requires macOS 14 or newer. The bundled app is locally signed and has no Apple notarization. To rebuild from the included source with Apple Command Line Tools, open Terminal in this folder and run:
 
@@ -44,3 +44,7 @@ SDK references for [request](https://github.com/MinatiScape/boat-crest/blob/mast
 ### Background diagnostics in 0.8
 
 Faces requests the current face and list when opened and ready. Wait for this to finish, then choose Read backgrounds once. After 12 seconds without a matching reply, the status distinguishes a request that was never sent, missing Bluetooth write acknowledgement and an acknowledged write. An acknowledgement alone does not confirm firmware support. Up to four distinct two-byte notification headers may appear, including unrelated live activity. The diagnostic stores no notification payload. Reading image IDs leaves the background result visible. No image is uploaded or deleted.
+
+## Photo backgrounds in 0.10
+
+Open Collection → Save background and choose Sahyadri or Tide. The 240 × 282 PNG excludes all time, date and moving layers. Transfer the image to your phone and use the photo picker in Crest if available. Choose a white clock near the top. Check the preview before applying. Crest supplies the clock and handles any transfer to the watch. This does not install a First Light renderer or use the Bluetooth upload protocol.

@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import UniformTypeIdentifiers
 
 struct CollectionPreview: NSViewRepresentable {
     func makeNSView(context:Context) -> WKWebView {
@@ -227,7 +228,27 @@ struct WaveOS: App {
                 .onDisappear { watch.stop() }.onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)) { _ in watch.stop() }
         }.windowResizability(.contentMinSize).defaultSize(width:790,height:730)
         Window("WaveOS • First Light",id:"collection") {
-            CollectionPreview().frame(minWidth:580,minHeight:500)
+            VStack(spacing:0) {
+                CollectionPreview()
+                Divider()
+                HStack {
+                    Text("Clock-free PNG for Crest • Add the time in Crest.").font(.callout)
+                    Spacer()
+                    Menu("Save background") {
+                        ForEach(Wallpaper.allCases,id: \.rawValue) { design in
+                            Button(design.rawValue) {
+                                let panel=NSSavePanel()
+                                panel.allowedContentTypes=[.png]
+                                panel.nameFieldStringValue=design.rawValue+".png"
+                                if panel.runModal() == .OK, let url=panel.url {
+                                    do { try design.png().write(to:url,options:.atomic) }
+                                    catch { NSAlert(error:error).runModal() }
+                                }
+                            }
+                        }
+                    }.fixedSize()
+                }.padding(12)
+            }.frame(minWidth:580,minHeight:500)
         }.defaultSize(width:750,height:710)
     }
 }
