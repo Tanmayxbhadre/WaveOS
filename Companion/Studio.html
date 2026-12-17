@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WaveOS Watch Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101617;color:#e8f0ed;font:15px system-ui,sans-serif;color-scheme:dark}main{max-width:960px;margin:auto;padding:clamp(16px,4vw,44px)}h1{font-size:clamp(28px,5vw,46px);letter-spacing:-.05em;margin:0}h2{font-size:17px;margin:0 0 14px}p{color:#aac0b8;line-height:1.5}header{margin-bottom:24px}.workspace{display:grid;grid-template-columns:1.1fr 1fr;gap:16px}.card{border:1px solid #324746;border-radius:22px;background:#172222;padding:22px}.preview{text-align:center;display:grid;align-content:center;justify-items:center;min-width:0;background:radial-gradient(ellipse at 50% 45%,#2f4945,#172222 74%)}canvas{display:block;width:min(100%,300px);height:auto;border:5px solid #53645e;border-radius:23% / 20%;box-shadow:0 16px 34px #080e0e;background:#000;touch-action:none}.buttons{display:flex;flex-wrap:wrap;gap:8px}button,select,input::file-selector-button,a.button{border:1px solid #45605a;background:#233330;border-radius:10px;color:inherit;padding:9px 12px;font:inherit;cursor:pointer}button:hover,a.button:hover{background:#34504a}button[aria-pressed=true]{border-color:#8fe4c3;color:#a9f3d4}.primary{background:#9be6c6;color:#112520;font-weight:650}.primary:hover{color:#fff}a.button{text-decoration:none;display:inline-block}[hidden]{display:none!important}fieldset{border:0;border-top:1px solid #324746;margin:18px 0 0;padding:12px 0 0}legend{padding-right:8px;font-weight:650}label{display:block;margin:9px 0}input[type=range]{width:100%;accent-color:#9be6c6}input[type=file]{max-width:100%}input[type=color]{vertical-align:middle;margin-left:8px}footer{margin-top:16px}#status{min-height:1.5em}small{color:#aac0b8}@media(max-width:660px){.workspace{grid-template-columns:1fr}.card{padding:16px}}
+</style>
+<main>
+<header><h1>WaveOS Watch Studio</h1><p>Design a face for the Wave Neo Plus and export its background for Crest.</p></header>
+<div class="workspace">
+<section class="card preview" aria-label="Watch preview">
+<canvas id="preview" width="240" height="282" aria-label="Live preview. Use the position sliders to move the time and date with a keyboard."></canvas>
+<p>Drag the time or date to position it.</p>
+<label><input type="checkbox" id="grid"> Show grid</label>
+</section>
+<section class="card" aria-label="Design controls">
+<h2>Background</h2>
+<div class="buttons"><button data-art="Sahyadri">Sahyadri</button><button data-art="Tide">Tide</button><button data-art="Black">Black</button></div>
+<label for="photo">Import a photo</label>
+<input id="photo" type="file" accept="image/*">
+<fieldset><legend>Clock and date</legend>
+<label>Typeface <select id="font"><option value="system">Sans</option><option value="serif">Serif</option><option value="mono">Mono</option></select></label>
+<label>Text colour <input id="colour" type="color"></label>
+<label><input id="dateVisible" type="checkbox"> Show date</label>
+<label>Move <select id="layer"><option value="time">Time</option><option value="date">Date</option></select></label>
+<label for="x">Horizontal position</label><input type="range" id="x" min="0" max="240">
+<label for="y">Vertical position</label><input type="range" id="y" min="0" max="282">
+<label for="size">Text size</label><input type="range" id="size" min="10" max="100">
+</fieldset>
+</section>
+</div>
+<footer class="card"><div class="buttons">
+<a id="export" class="button primary" download="WaveOS-background.png">Export background PNG</a>
+<a id="save" class="button" download="WaveOS-design.json">Save design</a>
+<button id="load">Open design</button><input id="project" type="file" accept=".json,application/json" hidden>
+</div>
+<p>In Crest, open My creation and import the PNG under Background. Set the time and date placement in Crest before applying the face.</p>
+<small>The PNG contains the background. The design file preserves your preview settings.</small>
+<p id="status" aria-live="polite"></p></footer>
+</main>
+<script>
+const presets = /* PRESETS */ {};
+const fonts = {system:"system-ui", serif:"Georgia,serif", mono:"monospace"};
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+function normalise(raw) {
+    if (!raw || raw.version !== 1) throw new Error("Choose a WaveOS design file.");
+    const art = raw.art;
+    if (!["Sahyadri","Tide","Black","Photo"].includes(art)) throw new Error("Unknown background.");
+    if (art === "Photo" && (typeof raw.photo !== "string" || raw.photo.length > 500000 || !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(raw.photo))) throw new Error("Invalid saved photo.");
+    function layer(name) {
+        const item = raw[name];
+        if (!item || ![item.x,item.y,item.size].every(Number.isFinite)) throw new Error("Invalid text position.");
+        return {x:clamp(item.x,0,240), y:clamp(item.y,0,282), size:clamp(item.size,10,100)};
+    }
+    return {version:1,art,photo:art==="Photo"?raw.photo:"",font:Object.hasOwn(fonts,raw.font)?raw.font:"system",
+        colour:typeof raw.colour==="string" && /^#[a-f0-9]{6}$/i.test(raw.colour)?raw.colour:"#ffffff",
+        dateVisible:raw.dateVisible===true,time:layer("time"),date:layer("date")};
+}
+const by = id => document.getElementById(id);
+const canvas = by("preview"), context = canvas.getContext("2d");
+const background = document.createElement("canvas");
+background.width=240; background.height=282;
+const backdrop=background.getContext("2d");
+let design=normalise({version:1,art:"Sahyadri",font:"system",colour:"#ffffff",dateVisible:true,time:{x:120,y:65,size:47},date:{x:120,y:101,size:16}});
+let drag=null, generation=0;
+function image(src) {
+    return new Promise((resolve,reject)=>{
+        const photo=new Image();
+        photo.onload=()=>resolve(photo);
+        photo.onerror=()=>reject(new Error("This image could not be opened."));
+        photo.src=src;
+    });
+}
+function cover(ctx,photo) {
+    const scale=Math.max(240/photo.naturalWidth,282/photo.naturalHeight);
+    const w=photo.naturalWidth*scale,h=photo.naturalHeight*scale;
+    ctx.drawImage(photo,(240-w)/2,(282-h)/2,w,h);
+}
+async function apply(next, token) {
+    const src=next.art==="Photo"?next.photo:presets[next.art];
+    const photo=src?await image(src):null;
+    if (token!==generation) return;
+    backdrop.fillStyle="#000";
+    backdrop.fillRect(0,0,240,282);
+    if (photo) cover(backdrop,photo);
+    design=next;
+    by("export").href=background.toDataURL("image/png");
+    sync();
+    by("status").textContent="";
+}
+async function run(action) {
+    const token=++generation;
+    try { await action(token); }
+    catch(error) { if(token===generation) by("status").textContent=error.message; }
+}
+const timeFormat=new Intl.DateTimeFormat(undefined,{hour:"2-digit",minute:"2-digit"});
+const dateFormat=new Intl.DateTimeFormat(undefined,{weekday:"short",day:"numeric",month:"short"});
+function draw() {
+    context.drawImage(background,0,0);
+    if(by("grid").checked){
+        context.strokeStyle="#ffffff66";
+        context.beginPath();
+        for(const x of [60,120,180]) {context.moveTo(x,0);context.lineTo(x,282);}
+        for(const y of [70,141,212]) {context.moveTo(0,y);context.lineTo(240,y);}
+        context.stroke();
+    }
+    const now=new Date();
+    context.textAlign="center";context.textBaseline="middle";context.fillStyle=design.colour;
+    for(const [key,text] of [["time",timeFormat.format(now)],["date",dateFormat.format(now)]]) {
+        if(key==="date" && !design.dateVisible) continue;
+        const layer=design[key];
+        context.font="600 "+layer.size+"px "+fonts[design.font];
+        context.fillText(text,layer.x,layer.y,228);
+    }
+}
+function sync() {
+    for(const name of ["font","colour"]) by(name).value=design[name];
+    by("dateVisible").checked=design.dateVisible;
+    for(const name of ["x","y","size"]) by(name).value=design[by("layer").value][name];
+    for(const button of document.querySelectorAll("[data-art]")) button.setAttribute("aria-pressed",button.dataset.art===design.art);
+    draw();
+}
+for(const button of document.querySelectorAll("[data-art]")) button.onclick=()=>run(token=>apply({...design,art:button.dataset.art,photo:""},token));
+for(const name of ["font","colour","dateVisible"]) by(name).oninput=event=>{
+    design[name]=name==="dateVisible"?event.target.checked:event.target.value;
+    draw();
+};
+by("layer").onchange=sync;by("grid").onchange=draw;
+for(const name of ["x","y","size"]) by(name).oninput=event=>{design[by("layer").value][name]=Number(event.target.value);draw();};
+function point(event) {
+    const r=canvas.getBoundingClientRect(), border=canvas.clientLeft;
+    return {x:clamp((event.clientX-r.left-border)*240/canvas.clientWidth,0,240),
+        y:clamp((event.clientY-r.top-border)*282/canvas.clientHeight,0,282)};
+}
+canvas.onpointerdown=event=>{
+    if(drag || event.button!==0) return;
+    const p=point(event);
+    const key=design.dateVisible && Math.abs(p.y-design.date.y)<Math.abs(p.y-design.time.y)?"date":"time";
+    drag={id:event.pointerId,key,dx:design[key].x-p.x,dy:design[key].y-p.y};
+    by("layer").value=key;sync();
+    canvas.setPointerCapture(event.pointerId);
+};
+canvas.onpointermove=event=>{
+    if(drag?.id!==event.pointerId) return;
+    const p=point(event), layer=design[drag.key];
+    layer.x=Math.round(clamp(p.x+drag.dx,0,240));layer.y=Math.round(clamp(p.y+drag.dy,0,282));
+    sync();
+};
+canvas.onlostpointercapture=()=>{drag=null;};
+by("photo").onchange=event=>{
+    const file=event.target.files[0];
+    event.target.value="";
+    if(!file) return;
+    run(async token=>{
+        if(file.size>20*1024*1024) throw new Error("Choose a photo under 20 MB.");
+        const url=URL.createObjectURL(file);
+        try {
+            const photo=await image(url), scaled=document.createElement("canvas");
+            scaled.width=240;scaled.height=282;
+            cover(scaled.getContext("2d"),photo);
+            await apply(normalise({...design,art:"Photo",photo:scaled.toDataURL("image/png")}),token);
+        } finally { URL.revokeObjectURL(url); }
+    });
+};
+by("save").onclick=event=>{
+    if(event.currentTarget.href.startsWith("blob:")) URL.revokeObjectURL(event.currentTarget.href);
+    event.currentTarget.href=URL.createObjectURL(new Blob([JSON.stringify(design,null,2)],{type:"application/json"}));
+};
+by("load").onclick=()=>by("project").click();
+by("project").onchange=event=>{
+    const file=event.target.files[0];
+    event.target.value="";
+    if(file) run(async token=>{
+        if(file.size>510000) throw new Error("This design file is too large.");
+        await apply(normalise(JSON.parse(await file.text())),token);
+    });
+};
+run(token=>apply(design,token));
+setInterval(draw,1000);
+</script>
+</html>

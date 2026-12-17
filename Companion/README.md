@@ -1,4 +1,4 @@
-# WaveOS Companion 0.10
+# WaveOS Companion 0.11
 
 Made for the Apple silicon Mac and your Wave Neo Plus. Requires macOS 14 or newer. The bundled app is locally signed and has no Apple notarization. To rebuild from the included source with Apple Command Line Tools, open Terminal in this folder and run:
 
@@ -48,3 +48,9 @@ Faces requests the current face and list when opened and ready. Wait for this to
 ## Photo backgrounds in 0.10
 
 Open Collection → Save background and choose Sahyadri or Tide. The 240 × 282 PNG excludes all time, date and moving layers. Transfer the image to your phone and use the photo picker in Crest if available. Choose a white clock near the top. Check the preview before applying. Crest supplies the clock and handles any transfer to the watch. This does not install a First Light renderer or use the Bluetooth upload protocol.
+
+## Watch Studio
+
+Click Studio in Companion to open the editor in your default browser, or open the built WaveOS-Watch-Studio.html directly. Choose a preset or import a photo. Studio centre-crops photos to 240 × 282. Drag the clock and date or use the position sliders. Save design downloads an editable JSON file that you can reopen in Studio.
+
+Export background PNG saves the artwork for Crest. In Crest, select My creation → Create a watch face → Background. Import the PNG and set the time and date there. The preview's text and grid are excluded from the PNG. The editor runs offline.

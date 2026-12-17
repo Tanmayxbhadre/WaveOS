@@ -40,6 +40,11 @@ struct Dashboard: View {
                 Text("WaveOS").font(.system(size:26,weight:.bold,design:.rounded))
                 Spacer()
                 Button("Collection"){openWindow(id:"collection")}
+                Button("Studio") {
+                    if let page=Bundle.main.url(forResource:"WaveOS-Watch-Studio",withExtension:"html") {
+                        NSWorkspace.shared.open(page)
+                    }
+                }
                 Button("Watch"){w.name=w.target;w.setup=true}
                 Button("Faces"){w.faces=true}.disabled(!online)
                 Circle().fill(online ? mint : .orange).frame(width:8,height:8)
