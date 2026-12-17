@@ -10,7 +10,7 @@ trap 'rm -rf "$studio_build"' EXIT
 swiftc -module-cache-path "${TMPDIR:-/tmp}/WaveOSSwiftCache" Wallpaper.swift StudioAssets.swift -o "$studio_build/assets"
 "$studio_build/assets" "$app/Contents/Resources/WaveOS-Watch-Studio.html"
 cp Info.plist "$app/Contents/"
-swiftc -module-cache-path "${TMPDIR:-/tmp}/WaveOSSwiftCache" -target arm64-apple-macosx14.0 -O Watch.swift Wallpaper.swift Dashboard.swift -o "$app/Contents/MacOS/WaveOS"
+swiftc -module-cache-path "${TMPDIR:-/tmp}/WaveOSSwiftCache" -target arm64-apple-macosx14.0 -O Watch.swift FaceUpload.swift Wallpaper.swift Dashboard.swift -o "$app/Contents/MacOS/WaveOS"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 if [[ "${1:-}" != --build-only ]]; then

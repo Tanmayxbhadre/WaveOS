@@ -23,6 +23,48 @@ extension View {
             .overlay(RoundedRectangle(cornerRadius:19).stroke(.white.opacity(0.08)))
     }
 }
+private struct FaceUploadControls: View {
+    @ObservedObject var w: Watch
+    var body: some View {
+        VStack(alignment:.leading,spacing:8) {
+            Divider()
+            HStack {
+                Text("Custom face #16385").font(.headline)
+                Spacer()
+                Menu("Apply to Watch") {
+                    Button("Choose verified face file…") {
+                        let panel = NSOpenPanel()
+                        panel.canChooseDirectories = false
+                        panel.allowsMultipleSelection = false
+                        if panel.runModal() == .OK, let url = panel.url {
+                            do {
+                                let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+                                guard size == 227544 else { throw CocoaError(.fileReadCorruptFile) }
+                                w.pendingUpload = try FaceUpload(data: Data(contentsOf:url))
+                                w.uploadError = ""
+                            } catch { w.uploadError = "Choose the verified Sahyadri or Tide test file." }
+                        }
+                    }
+                }.disabled(!w.canUpload)
+            }
+            if let progress = w.uploadProgress { ProgressView(value:progress) }
+            if !w.uploadError.isEmpty { Text(w.uploadError).font(.callout) }
+            if !w.uploadStatus.isEmpty { Text(w.uploadStatus).font(.callout) }
+            if !w.canUpload && !w.uploading {
+                Text("Requires active face #16385 on WA36V1 firmware 0.00.50.").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+            .confirmationDialog("Replace the active custom face?", isPresented:Binding(
+                get:{w.pendingUpload != nil}, set:{if !$0 {w.pendingUpload=nil}}
+            ), presenting:w.pendingUpload) { task in
+                Button("Apply \(task.name)"){w.startUpload(task);w.pendingUpload=nil}
+                Button("Cancel",role:.cancel){w.pendingUpload=nil}
+            } message: { task in
+                Text("\(task.name) replaces the background in face #16385. Keep the watch connected until it confirms the transfer.")
+            }
+    }
+}
+
 struct Dashboard: View {
     @ObservedObject var w: Watch
     @Environment(\.openWindow) private var openWindow
@@ -51,7 +93,7 @@ struct Dashboard: View {
                 Text(w.phase.rawValue).foregroundStyle(.secondary)
                 Button(w.phase == .idle ? "Connect" : online ? "Disconnect" : "Cancel") {
                     if w.phase == .idle { w.scan() } else { w.stop() }
-                }.controlSize(.large)
+                }.controlSize(.large).disabled(w.uploading)
             }
             HStack(spacing:22) {
                 ZStack {
@@ -185,9 +227,9 @@ struct Dashboard: View {
                     Text("Image storage").font(.headline)
                     Spacer()
                     Button("Read backgrounds"){w.readBackgrounds()}
-                        .disabled(w.faceBusy || w.listening || w.changing || w.fetching || !w.heartReady)
+                        .disabled(!w.canReadFaces)
                     Button("Read image IDs"){w.readImages()}
-                        .disabled(w.faceBusy || w.listening || w.changing || w.fetching || !w.heartReady)
+                        .disabled(!w.canReadFaces)
                 }
                 if let ids=w.imageIDs {
                     ScrollView {
@@ -205,8 +247,9 @@ struct Dashboard: View {
                     }.frame(height:min(140,CGFloat(pairs.count)*20))
                 }
                 Text("Read only • A mapping does not mean an image can be replaced.").font(.caption).foregroundStyle(.secondary)
+                FaceUploadControls(w:w)
                 HStack {
-                    Button("Refresh faces"){w.readFaces()}.disabled(w.faceBusy || w.listening || w.fetching || !w.heartReady)
+                    Button("Refresh faces"){w.readFaces()}.disabled(!w.canReadFaces)
                     if w.faceBusy {ProgressView().controlSize(.small)}
                     Spacer()
                     Button("Preview on Mac"){w.faces=false;openWindow(id:"collection")}.foregroundStyle(.secondary)

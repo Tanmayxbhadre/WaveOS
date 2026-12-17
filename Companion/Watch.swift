@@ -150,21 +150,125 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     @Published var backgroundResult=""
     private var check=BackgroundCheck()
     private var faceSerial=0
-    var canReadFaces:Bool { heartReady && !listening && !changing && !fetching && !faceBusy }
+    @Published var pendingUpload: FaceUpload?
+    @Published var uploadError = ""
+    private var upload: FaceUpload?
+    private var uploadTimer: Timer?
+    @Published private(set) var uploadStatus = ""
+    @Published private(set) var uploadProgress: Double?
+    var uploading: Bool { uploadProgress != nil }
+    var canUpload: Bool {
+        canReadFaces && phase == .online && activeFace == FaceUpload.slot &&
+        ["v0.00.50","0.00.50"].contains(info["2A26"] ?? "")
+    }
+
+    func startUpload(_ file: FaceUpload) {
+        guard canUpload, let device, let rx, let tx else {
+            uploadStatus = "Refresh faces and confirm active face #16385 on WA36V1 firmware 0.00.50."
+            return
+        }
+        guard rx.properties.contains(.writeWithoutResponse), tx.properties.contains(.notify),
+              device.maximumWriteValueLength(for: .withoutResponse) >= 150 else {
+            uploadStatus = "The Bluetooth link cannot send the required 150-byte packets."
+            return
+        }
+        stopSteps()
+        activityStatus = "Paused for face upload"
+        upload = file
+        uploadProgress = 0
+        uploadStatus = "Checking active face…"
+        armUploadTimeout()
+        if tx.isNotifying { pumpUpload() }
+        else { device.setNotifyValue(true, for:tx) }
+    }
+
+    private func armUploadTimeout() {
+        uploadTimer?.invalidate()
+        uploadTimer = Timer.scheduledTimer(withTimeInterval:12,repeats:false) { [weak self] _ in
+            self?.finishUpload("Watch reply timed out. Check the watch before retrying.")
+        }
+    }
+
+    private func finishUpload(_ status: String) {
+        uploadTimer?.invalidate()
+        upload = nil
+        uploadProgress = nil
+        uploadStatus = status
+        log(status)
+    }
+
+    private func pumpUpload() {
+        guard let device, let rx, tx?.isNotifying == true, var task = upload else { return }
+        if task.stage == .sending {
+            while task.sent < task.chunks.count && task.sent <= task.acknowledged + 15 && device.canSendWriteWithoutResponse {
+                device.writeValue(task.chunks[task.sent], for:rx, type:.withoutResponse)
+                task.sent += 1
+            }
+        } else if !task.querySent && device.canSendWriteWithoutResponse {
+            task.querySent = true
+            device.writeValue(Data([2,15,4,0]), for:rx, type:.withoutResponse)
+        }
+        upload = task
+    }
+
+    func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {
+        if peripheral === device { pumpUpload() }
+    }
+
+    private func uploadReply(_ data: Data) {
+        guard var task = upload else { return }
+        if task.stage == .sending {
+            guard data.starts(with:[130,142]) else { return }
+            let bytes = Array(data)
+            guard bytes.count == 7, bytes[2] == 7, bytes[3] == 0, bytes[6] == 1 else {
+                finishUpload("The watch rejected the transfer. Check the watch before retrying.")
+                return
+            }
+            let index = Int(bytes[4]) | Int(bytes[5]) << 8
+            guard index < task.sent else { finishUpload("Unexpected acknowledgement. Transfer stopped."); return }
+            guard index > task.acknowledged else { return }
+            task.acknowledged = index
+            uploadProgress = Double(index + 1) / Double(task.chunks.count)
+            if index == task.chunks.count - 1 {
+                task.stage = .verify
+                task.querySent = false
+                uploadStatus = "Upload acknowledged. Reading active face…"
+            }
+        } else {
+            guard data.starts(with:[130,15]) else { return }
+            let current = Faces.current(data)
+            activeFace = current
+            guard current == FaceUpload.slot else {
+                finishUpload("Expected active face #16385. Check the watch before retrying.")
+                return
+            }
+            if task.stage == .verify {
+                finishUpload("\(task.name) transfer acknowledged. Check the watch display.")
+                return
+            }
+            task.stage = .sending
+            uploadStatus = "Sending \(task.name)…"
+        }
+        upload = task
+        armUploadTimeout()
+        pumpUpload()
+    }
+
+    var canReadFaces:Bool { heartReady && !listening && !changing && !fetching && !faceBusy && !uploading }
     func readBackgrounds() {
-        guard heartReady, !listening, !changing, !faceBusy, !fetching, device != nil, rx != nil, tx != nil else { return }
+        guard canReadFaces, device != nil, rx != nil, tx != nil else { return }
         backgrounds=nil
         backgroundResult=""
         check=BackgroundCheck()
         askFace(22)
     }
     func readImages() {
-        guard heartReady, !listening, !changing, !faceBusy, !fetching, device != nil, rx != nil, tx != nil else { return }
+        guard canReadFaces, device != nil, rx != nil, tx != nil else { return }
         imageIDs=nil
         askFace(19)
     }
     func readFaces() {
-        guard heartReady, !listening, !faceBusy, !fetching else { return }
+        guard canReadFaces else { return }
         faceIDs = []; activeFace = nil; requestedFace = nil
         askFace(15)
     }
@@ -284,6 +388,9 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         radio = CBCentralManager(delegate:self, queue:.main)
     }
     func clear() {
+        if uploading { finishUpload("Connection closed during upload. Check the watch before retrying.") }
+        uploadTimer?.invalidate()
+        pendingUpload=nil; uploadError=""
         faceTimer?.invalidate(); faceBusy=false; expected=0; requestedFace=nil
         selection=nil; backgroundResult=""; check=BackgroundCheck(); backgrounds=nil; imageIDs=nil; faceIDs=[]; activeFace=nil; faceStatus="Read the installed faces from your watch."
         deadline?.invalidate(); poll?.invalidate(); stale?.invalidate(); retry?.invalidate()
@@ -419,7 +526,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         if heartReady && !firstSync { firstSync = true; syncActivity() }
     }
     func syncActivity() {
-        guard !faceBusy, heartReady, let p = device, let tx = tx, !fetching, !listening else { return }
+        guard !uploading, !faceBusy, heartReady, let p = device, let tx = tx, !fetching, !listening else { return }
         fetching = true; activityStatus = "Syncing…"
         if tx.isNotifying { requestActivity() }
         else {
@@ -459,7 +566,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     }
     func toggleHeart() {
         if listening { finish("Stopped. Click Listen to measure again."); return }
-        guard !faceBusy, heartReady, let p = device, let tx = tx, !changing else { return }
+        guard !uploading, !faceBusy, heartReady, let p = device, let tx = tx, !changing else { return }
         stopSteps(); activityStatus = "Sync paused"
         listening = true; pulse = nil; samples = []
         message = "Opening the heart rate channel…"; log(message)
@@ -491,6 +598,11 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     }
     func peripheral(_ p:CBPeripheral,didUpdateNotificationStateFor ch:CBCharacteristic,error:Error?) {
         guard p === device else { return }
+        if ch === tx && uploading {
+            if ch.isNotifying && error == nil { pumpUpload() }
+            else { finishUpload("Could not subscribe to the watch upload channel.") }
+            return
+        }
         if ch === tx && faceBusy {
             if ch.isNotifying && error == nil { sendFaceRequest() } else { endFaces("Could not open the face channel.") }
             return
@@ -551,6 +663,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         case "2A37":
             if let bpm = Packet.pulse(d) { receive(bpm) }
         case Packet.tx:
+            if uploading { uploadReply(d); return }
             if faceBusy && expected == 22 { check.observe(d) }
             if faceBusy && d.starts(with:[130,expected]) { faceReply(d);return }
             if stream {

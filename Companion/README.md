@@ -1,4 +1,4 @@
-# WaveOS Companion 0.11
+# WaveOS Companion 0.12
 
 Made for the Apple silicon Mac and your Wave Neo Plus. Requires macOS 14 or newer. The bundled app is locally signed and has no Apple notarization. To rebuild from the included source with Apple Command Line Tools, open Terminal in this folder and run:
 
@@ -14,7 +14,7 @@ The app only connects to the exact watch name. It reads standard device informat
 
 Tests from this folder:
 
-    swiftc Watch.swift Tests.swift -o /tmp/WaveOSTests && /tmp/WaveOSTests
+    swiftc Watch.swift FaceUpload.swift Tests.swift -o /tmp/WaveOSTests && /tmp/WaveOSTests
 
 ## Installed watch faces (experimental)
 Quit older Companion versions. Pause phone Bluetooth, open WaveOS.app and enter the exact Bluetooth name from the watch About page in Watch. This name is stored locally on the Mac. Once connected, open Faces and choose Refresh faces. Wait for activity sync or stop an active heart-rate session first.
@@ -54,3 +54,9 @@ Open Collection → Save background and choose Sahyadri or Tide. The 240 × 282 
 Click Studio in Companion to open the editor in your default browser, or open the built WaveOS-Watch-Studio.html directly. Choose a preset or import a photo. Studio centre-crops photos to 240 × 282. Drag the clock and date or use the position sliders. Save design downloads an editable JSON file that you can reopen in Studio.
 
 Export background PNG saves the artwork for Crest. In Crest, select My creation → Create a watch face → Background. Import the PNG and set the time and date there. The preview's text and grid are excluded from the PNG. The editor runs offline.
+
+## Direct upload in 0.12
+
+Open Faces and refresh. With custom face #16385 active on WA36V1 firmware 0.00.50, choose Apply to Watch and select the verified Sahyadri or Tide test file. Confirm the replacement and keep the watch connected until it acknowledges the transfer. Both assets replace the same slot. The face ID readback confirms the active slot. The watch display confirms the artwork.
+
+The two files are local to the original test and are excluded from this repository and app bundle. The app only accepts those two exact file contents. The direct transfer was verified on the physical watch with the command-line prototype. The Companion controls use the same packet format and still need an on-watch test.
