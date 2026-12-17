@@ -1,0 +1,138 @@
+import SwiftUI
+
+let mint = Color(red:0.38,green:0.94,blue:0.77)
+let coral = Color(red:1,green:0.48,blue:0.55)
+let sky = Color(red:0.46,green:0.74,blue:1)
+extension View {
+    func panel() -> some View {
+        self.padding(20).background(Color.white.opacity(0.055),in:RoundedRectangle(cornerRadius:19))
+            .overlay(RoundedRectangle(cornerRadius:19).stroke(.white.opacity(0.08)))
+    }
+}
+struct Dashboard: View {
+    @ObservedObject var w: Watch
+    var online: Bool { w.phase == .online }
+    func metric(_ title:String, _ value:String?) -> some View {
+        VStack(alignment:.leading,spacing:4) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(value ?? "—").font(.system(size:19,weight:.semibold,design:.rounded)).monospacedDigit()
+        }.frame(minWidth:96,alignment:.leading)
+    }
+    var body: some View {
+        VStack(alignment:.leading,spacing:12) {
+            HStack(spacing:12) {
+                Image(systemName:"waveform").font(.title).foregroundStyle(mint)
+                Text("WaveOS").font(.system(size:26,weight:.bold,design:.rounded))
+                Spacer()
+                Circle().fill(online ? mint : .orange).frame(width:8,height:8)
+                Text(w.phase.rawValue).foregroundStyle(.secondary)
+                Button(w.phase == .idle ? "Connect" : online ? "Disconnect" : "Cancel") {
+                    if w.phase == .idle { w.scan() } else { w.stop() }
+                }.controlSize(.large)
+            }
+            HStack(spacing:22) {
+                ZStack {
+                    Circle().stroke(.white.opacity(0.09),lineWidth:9)
+                    Circle().trim(from:0,to:Double(w.level ?? 0)/100).stroke(mint,style:StrokeStyle(lineWidth:9,lineCap:.round)).rotationEffect(.degrees(-90))
+                    VStack(spacing:2) {
+                        Text(w.level.map{"\($0)%"} ?? "—").font(.system(size:29,weight:.bold,design:.rounded))
+                        Text("Battery").foregroundStyle(.secondary)
+                    }
+                }.frame(width:112,height:112).padding(6)
+                VStack(alignment:.leading,spacing:9) {
+                    Text("boAt Wave Neo Plus").font(.title2.bold())
+                    Text(w.hint).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                    if let date = w.lastBattery {
+                        HStack {
+                            Text("Battery read at " + date.formatted(date:.omitted,time:.standard)).font(.caption).foregroundStyle(mint)
+                            Button { w.refresh() } label:{ Image(systemName:"arrow.clockwise") }.buttonStyle(.plain).help("Refresh battery")
+                        }
+                    }
+                }
+                Spacer()
+                VStack(alignment:.trailing,spacing:8) {
+                    Image(systemName:"antenna.radiowaves.left.and.right").font(.title2).foregroundStyle(sky)
+                    Text(w.signal.map{"\($0) dBm"} ?? "—").font(.headline.monospacedDigit())
+                    Text("Signal").foregroundStyle(.secondary)
+                }
+            }.panel()
+            HStack(spacing:22) {
+                VStack(alignment:.leading,spacing:6) {
+                    Label("Today on watch",systemImage:"figure.walk").foregroundStyle(mint).font(.headline)
+                    Text(w.listening ? "Sync paused during pulse" : w.activityStatus).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                metric("Steps",w.activity.map { $0.steps.formatted() })
+                metric("Distance",w.activity?.meters.map { String(format:"%.0f m",Double($0)) })
+                metric("Energy",w.activity?.kcal.map { String(format:"%.1f kcal",Double($0)) })
+                Button { w.syncActivity() } label: { Image(systemName:"arrow.triangle.2.circlepath") }
+                    .disabled(!w.heartReady || w.fetching || w.listening).help("Sync activity")
+            }.panel()
+            HStack(alignment:.top,spacing:16) {
+                VStack(alignment:.leading,spacing:12) {
+                    HStack {
+                        Label("Heart rate",systemImage:"heart.fill").foregroundStyle(coral).font(.headline)
+                        Spacer()
+                        Button(w.listening ? "Stop" : "Listen"){w.toggleHeart()}.disabled(!w.heartReady || w.changing)
+                    }
+                    HStack {
+                        Text(w.pulse.map(String.init) ?? "—").font(.system(size:34,weight:.bold,design:.rounded))
+                        Text("bpm").foregroundStyle(.secondary)
+                        Spacer()
+                        GeometryReader { box in
+                            Path { path in
+                                let data = w.samples
+                                guard data.count > 1, let lo = data.min(),let hi = data.max() else { return }
+                                for (i,n) in data.enumerated() {
+                                    let point = CGPoint(x:box.size.width * CGFloat(i)/CGFloat(data.count-1),y:box.size.height * CGFloat(hi-n+2)/CGFloat(hi-lo+4))
+                                    if i == 0 {path.move(to:point)} else {path.addLine(to:point)}
+                                }
+                            }.stroke(coral,lineWidth:2)
+                        }.frame(height:38)
+                    }
+                    Text(w.message)
+                        .foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                    Spacer(minLength:0)
+                }.frame(maxWidth:.infinity).panel()
+                VStack(alignment:.leading,spacing:10) {
+                    Label("Device details",systemImage:"applewatch").font(.headline).padding(.bottom,3)
+                    ForEach(["2A24","2A26","2A27","2A29"],id:\.self) { key in
+                        HStack {
+                            Text(["2A24":"Model","2A26":"Firmware","2A27":"Hardware","2A29":"Manufacturer"][key]!).foregroundStyle(.secondary)
+                            Spacer()
+                            Text(w.info[key] ?? "—").monospacedDigit().lineLimit(1).textSelection(.enabled)
+                        }
+                    }
+                    Spacer(minLength:0)
+                }.frame(maxWidth:.infinity).panel()
+            }.frame(height:180)
+            HStack {
+                Text("Connection log").font(.headline)
+                Spacer()
+                Button("Clear"){w.events = []}.buttonStyle(.plain).foregroundStyle(.secondary)
+            }
+            ScrollView {
+                LazyVStack(alignment:.leading,spacing:8) {
+                    ForEach(w.events) { e in
+                        HStack(alignment:.top,spacing:14) {
+                            Text(e.time.formatted(date:.omitted,time:.standard)).foregroundStyle(.secondary).monospacedDigit()
+                            Text(e.text).textSelection(.enabled)
+                        }
+                    }
+                }.frame(maxWidth:.infinity,alignment:.leading)
+            }.frame(minHeight:72)
+        }.padding(18).frame(minWidth:740,minHeight:710)
+        .background(LinearGradient(colors:[Color(red:0.06,green:0.13,blue:0.16),Color(red:0.04,green:0.05,blue:0.08)],startPoint:.topLeading,endPoint:.bottomTrailing))
+        .preferredColorScheme(.dark)
+    }
+}
+@main
+struct WaveOS: App {
+    @StateObject var watch = Watch()
+    var body: some Scene {
+        Window("WaveOS Companion",id:"watch") {
+            Dashboard(w:watch).onAppear { NSApp.activate(ignoringOtherApps:true); watch.start() }
+                .onDisappear { watch.stop() }.onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)) { _ in watch.stop() }
+        }.windowResizability(.contentMinSize).defaultSize(width:790,height:730)
+    }
+}

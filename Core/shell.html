@@ -1,0 +1,99 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>WaveOS • Watch simulator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 48% 42%,#252a32,#101216 72%);color:#f5f6f8;font:15px -apple-system,BlinkMacSystemFont,sans-serif;min-height:100dvh;display:grid;place-items:center}main{display:flex;align-items:center;gap:clamp(45px,8vw,115px);padding:42px}section{width:275px}h1{font-size:47px;letter-spacing:-2.5px;margin:10px 0}small{color:#ffa76a;font:bold 11px monospace;letter-spacing:2px}p{color:#b7bec8;line-height:1.5}article{position:relative;width:min(360px,76vw);aspect-ratio:360/420;border-radius:23%/20%;padding:5px;background:linear-gradient(130deg,#d1d2d4,#454952 19%,#17191e 51%,#7b7f83 87%,#24272a);box-shadow:0 35px 55px #0009,0 0 0 2px #08090b;isolation:isolate}canvas{width:100%;height:100%;display:block;background:black;border:14px solid #050608;border-radius:22%/19%;touch-action:none;cursor:pointer}button{font:inherit;color:inherit;background:#ffffff09;border:1px solid #ffffff22;cursor:pointer;border-radius:12px;padding:11px 15px}button:hover{background:#ffffff20}#side{position:absolute;top:35%;right:-13px;height:22%;width:13px;padding:0;border-radius:0 8px 8px 0;background:linear-gradient(90deg,#26282d,#80828a,#323539);z-index:-1}#side:active{right:-9px}nav{display:flex;gap:10px;margin-top:26px}dl{margin-top:26px}div{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff14;padding:11px 0;font-size:14px}dd{margin:0;color:#adb6c3}#status{min-height:40px;font-size:13px;color:#d9dce0} @media(max-width:760px){main{flex-direction:column;padding:30px 0;gap:26px}section{width:78vw}h1{font-size:32px}dl{display:none}nav{margin-top:8px}}
+</style>
+<main><article><canvas width=640 height=760 aria-label="Interactive watch display"></canvas><button id=side aria-label="Side button" title="Home / Apps"></button></article>
+<section><small>WATCH SIMULATOR · 02</small><h1>WaveOS</h1><p id=status aria-live=polite>Booting…</p>
+<dl><div><dt>Tap face</dt><dd>Apps</dd></div><div><dt>Swipe left</dt><dd>Next face</dd></div><div><dt>Swipe down</dt><dd>Quick controls</dd></div><div><dt>Swipe right</dt><dd>Back</dd></div></dl>
+<nav><button id=home>Side button</button><button id=restart>Restart</button></nav></section></main>
+<script>
+const $=id=>document.getElementById(id),cv=document.querySelector('canvas'),c=cv.getContext('2d')
+const os=new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob('@WASM@'),v=>v.charCodeAt(0)))).exports
+const s=new Uint32Array(os.memory.buffer,os.state(),18),time=()=>Math.floor(performance.now())
+let config=47;try{let v=localStorage.waveCore02;if(v!=null)config=+v}catch{}
+os.boot(time(),config); c.scale(2,2)
+const white='#f8f8f8',gray='#a6acb7',orange='#ff8943',mint='#6df2c2',blue='#84bcff',pi=Math.PI
+function text(t,x,y,size,color=white,w=600,align='center'){
+ c.fillStyle=color;c.font=w+' '+size+'px -apple-system,BlinkMacSystemFont,Arial,sans-serif';c.textAlign=align;c.textBaseline='middle';c.fillText(t,x,y,align==='center'?300:224)
+}
+function box(x,y,w,h,color='#191b20',r=18){c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+function arc(r,a,b,color,w=3){c.beginPath();c.arc(160,190,r,a-pi/2,b-pi/2);c.strokeStyle=color;c.lineWidth=w;c.lineCap='round';c.stroke()}
+function line(a,r,R,color,width){c.beginPath();c.moveTo(160+r*Math.sin(a),190-r*Math.cos(a));c.lineTo(160+R*Math.sin(a),190-R*Math.cos(a));c.strokeStyle=color;c.lineWidth=width;c.stroke()}
+const pad=n=>String(n).padStart(2,'0'),dur=t=>pad(Math.floor(t/60000))+':'+pad(Math.floor(t/1000)%60)
+const panel=document.createElement('canvas');panel.width=240;panel.height=282
+const lcd=panel.getContext('2d'),pixels=lcd.createImageData(240,282)
+let gridKey=''
+function grid(){
+ let key=[s[4],s[14],s[15],s[16]].join('/')
+ if(key!==gridKey){
+  gridKey=key
+  let i=0
+  for(let y=0;y<282;y++){
+   const line=new Uint16Array(os.memory.buffer,os.scanline(y),240)
+   for(let j=0;j<240;j++){
+    let v=line[j]
+    pixels.data[i++]=(v>>11)*255/31;pixels.data[i++]=((v>>5)&63)*255/63
+    pixels.data[i++]=(v&31)*255/31;pixels.data[i++]=255
+   }
+  }
+  lcd.putImageData(pixels,0,0)
+ }
+ c.imageSmoothingEnabled=false;c.drawImage(panel,0,0,320,380)
+}
+let old=-1,last='',origin,previous=0
+function draw(){
+ let [page,face,bri,to,half,now,_,start,preset,remain,on,elapsed,run,lap,sec,day,mo,dow]=s
+ const h=Math.floor(sec/3600),hh=pad(half?h%12||12:h),mm=pad(Math.floor(sec/60)%60),ss=sec%60,phase=(ss+new Date().getMilliseconds()/1000)*pi/30,clock=hh+':'+mm
+ const date=['SUN','MON','TUE','WED','THU','FRI','SAT'][dow]+'  '+day+' '+['','JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][mo]
+ const names=['Orbit','Dial','Stack','Grid'],label=['Starting WaveOS',names[face]+'  /  Tap the watch to open apps.','Apps  /  Tap an item to open it.','Timer  /  Runs while the display sleeps.','Stopwatch  /  Tap Lap to mark a split.','Settings  /  Tap a row to change it.','Quick controls','Flashlight  /  Tap to close.','Sleeping  /  Tap the watch to wake.','Time’s up  /  Tap to dismiss.'][page]
+ if(last!==label){$('status').textContent=last=label}
+ cv.style.filter='brightness('+(page===7?1:0.46+0.18*bri)+')'
+ c.fillStyle=page===7?'white':'#040506';c.fillRect(0,0,320,380)
+ if(page===0){text('WaveOS',160,180,40);box(98,228,124*Math.min(1,(now-start)/900),4,orange,2)}
+ if(page===1){
+ if(face===3){ grid() } else if(face!==2){
+ for(let i=0;i<60;i++)line(i*pi/30,i%5?140:133,144,i%5?'#43464b':white,i%5?1.5:3)
+ if(!face){
+ arc(124,0,2*pi,'#251c15',7);arc(124,0,phase,orange,7)
+ text(date,160,121,16,orange,700);text(clock,160,188,75,white,720);text(half?(h<12?'AM':'PM')+'   '+pad(ss):pad(ss)+' SEC',160,250,16,gray)
+ }else{
+ for(let i=0;i<12;i++){let a=i*pi/6;text(i||12,160+110*Math.sin(a),190-110*Math.cos(a),21)}
+ text(day,220,190,16,mint);line(sec*pi/21600,-9,63,white,10);line(sec*pi/1800,-10,93,white,6);line(phase,-22,122,orange,2);arc(4,0,2*pi,orange,6)
+ }
+ }else{
+ text(date,160,46,18,mint);text(hh,160,130,139,white,800);text(mm,160,252,139,mint,800);text((half?(h<12?'AM   ':'PM   '):'')+pad(ss)+' SEC',160,337,17)
+ }
+ if(face!==3&&(on||run))text(on?dur(remain+999):'STOPWATCH',160,359,12,mint)
+ }
+ if(page>=2&&page<=6){
+ text('‹',39,32,36,orange);text(['Apps','Timer','Stopwatch','Settings','Controls'][page-2],160,33,21)
+ }
+ if(page===2||page===5){
+ let items=page===2?['Timer','Stopwatch','Settings','Next face']:['Face','Clock','Brightness','Sleep']
+ let vals=page===2?[on?dur(remain+999):'›',run?'Running':'›','›',names[(face+1)%4]]:[names[face],half?'12 h':'24 h',(bri+1)*25+'%', [15,30,60][to]+' sec']
+ items.forEach((v,i)=>{let y=70+68*i;box(14,y,292,60);text(v,36,y+31,19,white,580,'left');text(vals[i],284,y+31,17,[orange,mint,blue,orange][i],600,'right')})
+ }
+ if(page===3||page===4){
+ let timer=page===3,active=timer?on:run
+ text(dur(timer?remain+999:elapsed),160,136,64)
+ if(timer){box(36,179,248,4,'#34363b');box(36,179,248*remain/preset,4,orange);[1,5,10].forEach((n,i)=>{box(18+97*i,205,90,46,n*60000===preset?'#51321b':'#1b1d20');text(n+' min',63+97*i,228,17,on?gray:white)})}
+ else{text('.'+pad(Math.floor(elapsed/10)%100),160,195,32,mint);text(lap?'Lap   '+dur(lap)+'.'+pad(Math.floor(lap/10)%100):'No split yet',160,244,16,gray)}
+ box(18,279,96,60);text(!timer&&run?'Lap':'Reset',66,309,18);box(123,279,177,60,active?orange:mint);text(active?'Pause':'Start',211,309,20,'#06110e',700)
+ }
+ if(page===6)['Light '+(bri+1)*25+'%','Torch','Sleep','Settings'].forEach((v,i)=>{let x=i%2?166:16,y=i<2?82:222;box(x,y,138,110,i===1?white:'#1b2026');text(v,x+69,y+55,19,i===1?'black':mint)})
+ if(page===9){arc(125,0,pi*2,orange,6);text('Time’s up',160,174,37);text('Tap to dismiss',160,224,18,orange)}
+}
+function dispatch(k=0,x=0,y=0){
+ let now=time(),d=new Date();if(k===1)os.touch(now,Math.min(239,x*240/320),Math.min(281,y*282/380));else os.event(now,k,x,y);os.clock_set(d.getHours()*3600+d.getMinutes()*60+d.getSeconds(),d.getDate(),d.getMonth()+1,d.getDay())
+ if(config!==os.settings()){config=os.settings();try{localStorage.waveCore02=config}catch{}}
+ draw()
+}
+cv.onpointerdown=e=>{origin=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)}
+cv.onpointerup=e=>{if(!origin)return;let dx=e.clientX-origin[0],dy=e.clientY-origin[1];origin=null
+ let r=cv.getBoundingClientRect(),x=(e.clientX-r.left-cv.clientLeft)*320/cv.clientWidth,y=(e.clientY-r.top-cv.clientTop)*380/cv.clientHeight
+ dispatch(Math.max(Math.abs(dx),Math.abs(dy))<24?1:Math.abs(dx)>Math.abs(dy)?dx<0?3:4:dy<0?5:6,Math.max(0,x),Math.max(0,y))}
+cv.onpointercancel=()=>origin=null
+$('home').onclick=$('side').onclick=()=>dispatch(2);$('restart').onclick=()=>dispatch(7)
+onkeydown=e=>{let k={ArrowLeft:3,ArrowRight:4,ArrowUp:5,ArrowDown:6,Escape:2}[e.key];if(k){e.preventDefault();dispatch(k)}}
+dispatch();setInterval(()=>dispatch(),40)
+</script></html>

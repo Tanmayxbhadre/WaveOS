@@ -1,0 +1,16 @@
+.DS_Store
+Archive/
+Previews/
+Releases/
+*.app/
+*.zip
+*.log
+*.local
+.env*
+build/
+Core/WaveOS.html
+*.o
+*.elf
+*.wasm
+.swiftpm/
+.build/

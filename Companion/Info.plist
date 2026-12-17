@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleExecutable</key>
+	<string>WaveOS</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.waveos.WaveOS</string>
+	<key>CFBundleName</key>
+	<string>WaveOS</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleVersion</key>
+	<string>3</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Connect to your Wave Neo Plus to read its device details, battery, signal and optional heart rate.</string>
+</dict>
+</plist>
