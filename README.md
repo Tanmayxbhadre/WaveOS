@@ -18,3 +18,7 @@ WAVEOS_TARGET=NEOPLUS_XXXX swift Tools/WaveLink.swift
 ## Publish a version
 
 After tests and a reviewed commit on main, run `./release.sh core 0.3` or `./release.sh companion 0.4` with the new version number. The script pushes main and the component tag together and verifies both on GitHub.
+
+## First Light
+
+Open [Collection.html](Companion/Collection.html) offline to preview Sahyadri, Pit Lane, Ink, Transit, Eclipse and Tide. Companion 0.5 includes the gallery and Core 0.3 lets you use all six in the simulator. Physical watch uploads remain unsupported. Run `node Companion/collection.test.js` after building Core.

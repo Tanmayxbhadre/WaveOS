@@ -1,4 +1,4 @@
-# WaveOS Companion 0.4
+# WaveOS Companion 0.5
 
 Made for the Apple silicon Mac and your Wave Neo Plus. Requires macOS 14 or newer. The bundled app is locally signed and has no Apple notarization. To rebuild from the included source with Apple Command Line Tools, open Terminal in this folder and run:
 
@@ -21,4 +21,8 @@ Quit older Companion versions. Pause phone Bluetooth, open WaveOS.app and enter 
 
 Refresh queries the current face and installed IDs. To switch, choose another listed ID, confirm Switch and wait for the watch to report the new current ID. You can select the previous ID to return. IDs higher than 255 are disabled. If the list cannot be confirmed, the selector stays disabled. No custom asset uploads, face deletion or firmware operations are included.
 
-The face protocol is based on the KaHa GetCurrentWatchFaceReq, GetWatchFaceListReq and SetCurrentWatchFaceReq formats. This build still needs validation with WA36V1 firmware 0.00.50.
+The face protocol is based on the KaHa GetCurrentWatchFaceReq, GetWatchFaceListReq and SetCurrentWatchFaceReq formats. The owner confirmed switching among seven installed faces on WA36V1 firmware 0.00.50.
+
+## First Light
+
+Open Collection even while disconnected. Select any design to enlarge it and use the arrows to browse. The time format control affects digital clocks. These six live previews run locally. Faces still controls only the designs already installed on the watch.

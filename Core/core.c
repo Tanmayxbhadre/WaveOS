@@ -13,12 +13,12 @@ void clock_set(u32 sec,u32 day,u32 month,u32 weekday) {
     s.seconds=sec%86400; s.day=day; s.month=month; s.weekday=weekday; lastClock=s.now;
 }
 void boot(u32 now, u32 config) {
-    s.screen=BOOT; s.face=config%4; s.brightness=(config/4)%4; s.timeout=(config/16)%3;
+    s.screen=BOOT; s.face=((config%4)+4*((config>>7)%4))%10; s.brightness=(config/4)%4; s.timeout=((config/16)%4)%3;
     s.twelve=(config/64)%2; s.now=s.last=s.started=lastClock=now;
     s.preset=s.remaining=60000; s.timerOn=s.elapsed=s.running=s.lap=0;
     s.seconds=s.weekday=0; s.day=s.month=1;
 }
-u32 settings(void) { return s.face+4*s.brightness+16*s.timeout+64*s.twelve; }
+u32 settings(void) { return s.face%4+128*(s.face/4)+4*s.brightness+16*s.timeout+64*s.twelve; }
 static void advance(u32 t) {
     u32 dt=t-s.now; s.now=t;
     u32 sec=(t-lastClock)/1000;
@@ -43,7 +43,7 @@ u32 event(u32 time,u32 key,u32 x,u32 y) {
     else if(key==RIGHT) s.screen=s.screen==FACE?QUICK:s.screen==APPS||s.screen==QUICK?FACE:APPS;
     else if(s.screen==FACE) {
         if(key==DOWN) s.screen=QUICK;
-        else if(key==LEFT) s.face=(s.face+1)%4;
+        else if(key==LEFT) s.face=(s.face+1)%10;
         else s.screen=APPS;
     } else if(key==TAP && x<320 && y<380) {
         if(s.screen!=LIGHT && y<56 && x<70) s.screen=s.screen==APPS||s.screen==QUICK?FACE:APPS;
@@ -51,7 +51,7 @@ u32 event(u32 time,u32 key,u32 x,u32 y) {
             case APPS:
                 if(y>=70 && y<340) {
                     u32 row=(y-70)/68;
-                    if(row==3) {s.face=(s.face+1)%4; s.screen=FACE;}
+                    if(row==3) {s.face=(s.face+1)%10; s.screen=FACE;}
                     else s.screen=TIMER+row;
                 } break;
             case TIMER:
@@ -70,7 +70,7 @@ u32 event(u32 time,u32 key,u32 x,u32 y) {
                 } break;
             case SETTINGS:
                 if(y>=70 && y<340) { switch((y-70)/68) {
-                    case 0:s.face=(s.face+1)%4; break;
+                    case 0:s.face=(s.face+1)%10; break;
                     case 1:s.twelve^=1; break;
                     case 2:s.brightness=(s.brightness+1)%4; break;
                     case 3:s.timeout=(s.timeout+1)%3; break;

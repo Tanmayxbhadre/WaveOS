@@ -23,6 +23,11 @@ eq(f.length,67680);eq(new Set(f).size,4)
 os.clock_set(1,1,1,0);eq(frame().filter((v,i)=>v!==f[i]).length>0,true)
 eq(os.touch(1000,240,10),1);eq(os.touch(1010,100,120),2)
 eq(os.touch(1100,100,180),5)
-os.touch(1200,78,70);eq(s[1],0)
-os.event(1300,7,0,0);eq(s[1],0)
+os.touch(1200,78,70);eq(s[1],4)
+os.event(1300,7,0,0);eq(s[1],4)
+os.boot(0,44);os.event(1000,0,0,0)
+for(let i=1;i<=10;i++){
+ os.event(1000*i,3,0,0);eq(s[1],i%10)
+ os.boot(1000*i,os.settings());eq(s[1],i%10);eq(s[2],3);eq(s[3],2);eq(s[4],0)
+}
 console.log(n+' checks passed')

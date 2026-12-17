@@ -1,4 +1,17 @@
 import SwiftUI
+import WebKit
+
+struct CollectionPreview: NSViewRepresentable {
+    func makeNSView(context:Context) -> WKWebView {
+        let web = WKWebView()
+        if let url = Bundle.main.url(forResource:"Collection",withExtension:"html") {
+            web.loadFileURL(url,allowingReadAccessTo:url)
+        } else { web.loadHTMLString("<p>Rebuild with Build.command to include Collection.html.</p>",baseURL:nil) }
+        return web
+    }
+    func updateNSView(_ web:WKWebView,context:Context) {}
+}
+
 
 let mint = Color(red:0.38,green:0.94,blue:0.77)
 let coral = Color(red:1,green:0.48,blue:0.55)
@@ -11,6 +24,7 @@ extension View {
 }
 struct Dashboard: View {
     @ObservedObject var w: Watch
+    @Environment(\.openWindow) private var openWindow
     var online: Bool { w.phase == .online }
     func metric(_ title:String, _ value:String?) -> some View {
         VStack(alignment:.leading,spacing:4) {
@@ -24,6 +38,7 @@ struct Dashboard: View {
                 Image(systemName:"waveform").font(.title).foregroundStyle(mint)
                 Text("WaveOS").font(.system(size:26,weight:.bold,design:.rounded))
                 Spacer()
+                Button("Collection"){openWindow(id:"collection")}
                 Button("Watch"){w.name=w.target;w.setup=true}
                 Button("Faces"){w.faces=true}.disabled(!online)
                 Circle().fill(online ? mint : .orange).frame(width:8,height:8)
@@ -163,7 +178,7 @@ struct Dashboard: View {
                     Button("Refresh faces"){w.readFaces()}.disabled(w.faceBusy || w.listening || w.fetching || !w.heartReady)
                     if w.faceBusy {ProgressView().controlSize(.small)}
                     Spacer()
-                    Text("Installed faces only").foregroundStyle(.secondary)
+                    Button("View Mac collection"){w.faces=false;openWindow(id:"collection")}.foregroundStyle(.secondary)
                 }
             }.padding(24).frame(width:470)
             .alert("Switch to face #\(w.selection ?? 0)?",isPresented:Binding(get:{w.selection != nil},set:{if !$0 {w.selection=nil}}),presenting:w.selection){ id in
@@ -181,5 +196,8 @@ struct WaveOS: App {
             Dashboard(w:watch).onAppear { NSApp.activate(ignoringOtherApps:true); watch.start() }
                 .onDisappear { watch.stop() }.onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)) { _ in watch.stop() }
         }.windowResizability(.contentMinSize).defaultSize(width:790,height:730)
+        Window("WaveOS • First Light",id:"collection") {
+            CollectionPreview().frame(minWidth:580,minHeight:500)
+        }.defaultSize(width:750,height:710)
     }
 }
