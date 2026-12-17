@@ -169,7 +169,7 @@ struct Dashboard: View {
                         LazyVGrid(columns:[GridItem(.adaptive(minimum:98))],spacing:10){
                             ForEach(w.faceIDs,id:\.self){ id in
                                 Button(w.activeFace==id ? "✓ #\(id)" : "Face #\(id)") {w.selection=id}
-                                    .controlSize(.large).disabled(id>255 || w.activeFace==id || w.faceBusy || w.fetching || w.listening || !w.faceIDs.contains(w.activeFace ?? -1))
+                                    .controlSize(.large).disabled(!w.canSelectFace(id))
                             }
                         }
                     }.frame(height:105)
@@ -212,6 +212,8 @@ struct Dashboard: View {
             .alert("Switch to face #\(w.selection ?? 0)?",isPresented:Binding(get:{w.selection != nil},set:{if !$0 {w.selection=nil}}),presenting:w.selection){ id in
                 Button("Switch"){w.selectFace(id)}
                 Button("Cancel",role:.cancel){}
+            } message: { _ in
+                Text(w.knownCurrent ? "The watch will switch to the selected installed face." : "The current face could not be matched. You may need to switch back on the watch.")
             }
         }
     }

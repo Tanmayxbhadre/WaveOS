@@ -168,9 +168,15 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         faceIDs = []; activeFace = nil; requestedFace = nil
         askFace(15)
     }
+    var knownCurrent:Bool {
+        guard let id=activeFace else { return false }
+        return faceIDs.contains(id)
+    }
+    func canSelectFace(_ id:Int) -> Bool {
+        canReadFaces && id != activeFace && Faces.select(id,from:faceIDs) != nil
+    }
     func selectFace(_ id:Int) {
-        guard heartReady, !listening, !faceBusy, !fetching, let current = activeFace,
-              faceIDs.contains(current), faceIDs.contains(id), id != current, (0...255).contains(id) else { return }
+        guard canSelectFace(id) else { return }
         requestedFace = id
         askFace(143)
     }
@@ -185,6 +191,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
             else if self.expected == 22 { self.endFaces(self.check.timeout) }
             else if self.expected == 19 { self.endFaces("No image list received. This firmware may not support the request.") }
             else if self.expected == 15 && self.requestedFace == nil { self.askFace(13) }
+            else if self.expected == 15 { self.endFaces("Change unconfirmed. Check the watch and refresh.") }
             else { self.endFaces("No reply. Wake the watch and refresh.") }
         }
         if tx.isNotifying { sendFaceRequest() } else { p.setNotifyValue(true,for:tx) }
@@ -194,6 +201,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         var data=Data([2,expected,4,0])
         if expected == 143 {
             guard let id=requestedFace, let packet=Faces.select(id,from:faceIDs) else { endFaces("Unavailable face"); return }
+            activeFace=nil
             data=packet
         }
         if expected == 22 { check.sent=true }
@@ -229,7 +237,9 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
             guard let ids=Faces.list(d) else { endFaces("Watch returned an unfamiliar face list.");return }
             faceIDs=ids
             if let id=activeFace, ids.contains(id) { endFaces("Watch reports \(ids.count) installed faces.") }
-            else { endFaces("Current face could not be matched. Switching disabled.") }
+            else if ids.isEmpty { endFaces("No installed faces reported.") }
+            else if let id=activeFace { endFaces("Current ID \(id) is outside the installed list. Choose a listed face.") }
+            else { endFaces("Current face unknown. Choose a listed face to switch.") }
         default:break
         }
     }
@@ -275,7 +285,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     }
     func clear() {
         faceTimer?.invalidate(); faceBusy=false; expected=0; requestedFace=nil
-        backgroundResult=""; check=BackgroundCheck(); backgrounds=nil; imageIDs=nil; faceIDs=[]; activeFace=nil; faceStatus="Read the installed faces from your watch."
+        selection=nil; backgroundResult=""; check=BackgroundCheck(); backgrounds=nil; imageIDs=nil; faceIDs=[]; activeFace=nil; faceStatus="Read the installed faces from your watch."
         deadline?.invalidate(); poll?.invalidate(); stale?.invalidate(); retry?.invalidate()
         activityTimer?.invalidate(); firstSync = false; stream = false; fetching = false
         pendingWrites = []; activity = nil; activityStatus = "Waiting for watch"

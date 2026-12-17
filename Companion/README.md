@@ -1,4 +1,4 @@
-# WaveOS Companion 0.8
+# WaveOS Companion 0.9
 
 Made for the Apple silicon Mac and your Wave Neo Plus. Requires macOS 14 or newer. The bundled app is locally signed and has no Apple notarization. To rebuild from the included source with Apple Command Line Tools, open Terminal in this folder and run:
 
@@ -19,7 +19,7 @@ Tests from this folder:
 ## Installed watch faces (experimental)
 Quit older Companion versions. Pause phone Bluetooth, open WaveOS.app and enter the exact Bluetooth name from the watch About page in Watch. This name is stored locally on the Mac. Once connected, open Faces and choose Refresh faces. Wait for activity sync or stop an active heart-rate session first.
 
-Refresh queries the current face and installed IDs. To switch, choose another listed ID, confirm Switch and wait for the watch to report the new current ID. You can select the previous ID to return. IDs higher than 255 are disabled. If the list cannot be confirmed, the selector stays disabled. No custom asset uploads, face deletion or firmware operations are included.
+Refresh queries the current face and installed IDs. To switch, choose another listed ID, confirm Switch and wait for the watch to report the new current ID. If the current ID is missing or unlisted, you can still confirm a listed target. In that case returning to the previous design may require the watch itself. A change is confirmed only after a matching readback. IDs higher than 255 are disabled. If the list cannot be confirmed, the selector stays disabled. No custom asset uploads, face deletion or firmware operations are included.
 
 The face protocol is based on the KaHa GetCurrentWatchFaceReq, GetWatchFaceListReq and SetCurrentWatchFaceReq formats. The owner confirmed switching among seven installed faces on WA36V1 firmware 0.00.50.
 
@@ -29,11 +29,13 @@ Open Collection even while disconnected. Select any design to enlarge it and use
 
 ## Read image IDs (experimental)
 
-Connect, stop heart rate, wait for activity sync, then open Faces and click Read image IDs. This optional query sends 02 13 04 00 from the KaHa SDK GetImageIdListReq. Only single-frame responses with a matching header, length, count and unique little-endian IDs are accepted. The list clears on disconnect. Silence or a fragmented reply is inconclusive. Image IDs are separate from installed face IDs and cannot establish free space or upload support. WA36V1 compatibility is untested.
+Connect, stop heart rate, wait for activity sync, then open Faces and click Read image IDs. This optional query sends 02 13 04 00 from the KaHa SDK GetImageIdListReq. Only single-frame responses with a matching header, length, count and unique little-endian IDs are accepted. The list clears on disconnect. Silence or a fragmented reply is inconclusive. Image IDs are separate from installed face IDs and cannot establish free space or upload support. Image ID listing was confirmed on WA36V1.
 
 Reference [GetImageIdListReq](https://github.com/MinatiScape/boat-crest/blob/master/sources/com/coveiot/sdk/ble/api/request/GetImageIdListReq.java).
 
 ## Read backgrounds (experimental)
+
+On WA36V1 firmware 0.00.50, Bluetooth acknowledged the query without a matching reply. This query is optional and independent of installed face switching.
 
 In Faces, click Read backgrounds. The optional query sends 02 16 04 00. The decoder expects one 82 16 frame with a count and little-endian face/image ID pairs. The count is a working assumption. Unknown frames and timeouts are inconclusive. The displayed pairs are the last successful read, cleared on disconnect or a new query. They do not establish upload permissions. Example mappings in tests are synthetic.
 

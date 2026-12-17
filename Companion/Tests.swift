@@ -84,6 +84,23 @@ import Foundation
         precondition(w.canReadFaces)
         w.fetching=true
         precondition(!w.canReadFaces)
-        print("All 71 checks passed")
+        w.fetching=false
+        w.faceIDs=[0,1,6,256]
+        w.activeFace=nil
+        precondition(w.canSelectFace(0))
+        w.activeFace=65535
+        precondition(!w.knownCurrent && w.canSelectFace(6))
+        precondition(!w.canSelectFace(2))
+        precondition(!w.canSelectFace(256))
+        w.activeFace=6
+        precondition(w.knownCurrent && !w.canSelectFace(6))
+        precondition(w.canSelectFace(1))
+        w.faceBusy=true
+        precondition(!w.canSelectFace(1))
+        w.faceBusy=false; w.listening=true
+        precondition(!w.canSelectFace(1))
+        w.listening=false; w.selection=1; w.clear()
+        precondition(w.selection == nil && !w.canSelectFace(1))
+        print("All 80 checks passed")
     }
 }
