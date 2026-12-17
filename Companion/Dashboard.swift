@@ -174,11 +174,25 @@ struct Dashboard: View {
                         }
                     }.frame(height:138)
                 }
+                Divider()
+                HStack {
+                    Text("Image storage").font(.headline)
+                    Spacer()
+                    Button("Read image IDs"){w.readImages()}
+                        .disabled(w.faceBusy || w.listening || w.changing || w.fetching || !w.heartReady)
+                }
+                if let ids=w.imageIDs {
+                    ScrollView {
+                        Text(ids.isEmpty ? "No image IDs reported" : ids.map{String($0)}.joined(separator:", "))
+                            .font(.body.monospacedDigit()).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
+                    }.frame(height:48)
+                }
+                Text("Read only • Image IDs do not indicate free watch-face slots.").font(.caption).foregroundStyle(.secondary)
                 HStack {
                     Button("Refresh faces"){w.readFaces()}.disabled(w.faceBusy || w.listening || w.fetching || !w.heartReady)
                     if w.faceBusy {ProgressView().controlSize(.small)}
                     Spacer()
-                    Button("View Mac collection"){w.faces=false;openWindow(id:"collection")}.foregroundStyle(.secondary)
+                    Button("Preview on Mac"){w.faces=false;openWindow(id:"collection")}.foregroundStyle(.secondary)
                 }
             }.padding(24).frame(width:470)
             .alert("Switch to face #\(w.selection ?? 0)?",isPresented:Binding(get:{w.selection != nil},set:{if !$0 {w.selection=nil}}),presenting:w.selection){ id in

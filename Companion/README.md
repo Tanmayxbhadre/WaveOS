@@ -1,4 +1,4 @@
-# WaveOS Companion 0.5
+# WaveOS Companion 0.6
 
 Made for the Apple silicon Mac and your Wave Neo Plus. Requires macOS 14 or newer. The bundled app is locally signed and has no Apple notarization. To rebuild from the included source with Apple Command Line Tools, open Terminal in this folder and run:
 
@@ -26,3 +26,9 @@ The face protocol is based on the KaHa GetCurrentWatchFaceReq, GetWatchFaceListR
 ## First Light
 
 Open Collection even while disconnected. Select any design to enlarge it and use the arrows to browse. The time format control affects digital clocks. These six live previews run locally. Faces still controls only the designs already installed on the watch.
+
+## Read image IDs (experimental)
+
+Connect, stop heart rate, wait for activity sync, then open Faces and click Read image IDs. This optional query sends 02 13 04 00 from the KaHa SDK GetImageIdListReq. Only single-frame responses with a matching header, length, count and unique little-endian IDs are accepted. The list clears on disconnect. Silence or a fragmented reply is inconclusive. Image IDs are separate from installed face IDs and cannot establish free space or upload support. WA36V1 compatibility is untested.
+
+Reference [GetImageIdListReq](https://github.com/MinatiScape/boat-crest/blob/master/sources/com/coveiot/sdk/ble/api/request/GetImageIdListReq.java).

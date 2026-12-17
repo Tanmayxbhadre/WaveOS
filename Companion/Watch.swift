@@ -8,9 +8,11 @@ enum Faces {
         guard b.count==6, b.starts(with:[130,15,6,0]) else { return nil }
         return Int(b[4])+256*Int(b[5])
     }
-    static func list(_ d:Data) -> [Int]? {
+    static func list(_ d:Data) -> [Int]? { ids(d,command:13) }
+    static func images(_ d:Data) -> [Int]? { ids(d,command:19) }
+    private static func ids(_ d:Data,command:UInt8) -> [Int]? {
         let b=Array(d)
-        guard b.count>=5, b.starts(with:[130,13]), b.count==Int(b[2])+256*Int(b[3]),
+        guard b.count>=5, b.starts(with:[130,command]), b.count==Int(b[2])+256*Int(b[3]),
               b.count==5+2*Int(b[4]) else { return nil }
         let ids=stride(from:5,to:b.count,by:2).map{Int(b[$0])+256*Int(b[$0+1])}
         return Set(ids).count==ids.count ? ids : nil
@@ -111,6 +113,12 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         UserDefaults.standard.set(n,forKey:"WaveOSTarget")
         scan()
     }
+    @Published var imageIDs:[Int]?
+    func readImages() {
+        guard heartReady, !listening, !changing, !faceBusy, !fetching, device != nil, rx != nil, tx != nil else { return }
+        imageIDs=nil
+        askFace(19)
+    }
     func readFaces() {
         guard heartReady, !listening, !faceBusy, !fetching else { return }
         faceIDs = []; activeFace = nil; requestedFace = nil
@@ -126,10 +134,11 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         guard let tx = tx, let p = device else { endFaces("Reconnect and retry."); return }
         faceTimer?.invalidate()
         expected = cmd; faceBusy = true
-        faceStatus = cmd == 13 ? "Reading installed faces…" : cmd == 15 ? "Checking current face…" : "Switching face…"
+        faceStatus = cmd == 19 ? "Reading image IDs…" : cmd == 13 ? "Reading installed faces…" : cmd == 15 ? "Checking current face…" : "Switching face…"
         faceTimer = Timer.scheduledTimer(withTimeInterval:6,repeats:false){ [weak self] _ in
             guard let self else { return }
             if self.expected == 143 { self.askFace(15) }
+            else if self.expected == 19 { self.endFaces("No image list received. This firmware may not support the request.") }
             else if self.expected == 15 && self.requestedFace == nil { self.askFace(13) }
             else { self.endFaces("No reply. Wake the watch and refresh.") }
         }
@@ -153,6 +162,10 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         let b=Array(d)
         guard b.count>=4, b.count==Int(b[2])+256*Int(b[3]) else { endFaces("Incomplete face response. Refresh to retry."); return }
         switch expected {
+        case 19:
+            guard let images=Faces.images(d) else { endFaces("Unrecognized image list. No changes made."); return }
+            imageIDs=images
+            endFaces("Watch reported \(images.count) image IDs.")
         case 143: askFace(15)
         case 15:
             activeFace=Faces.current(d)
@@ -208,7 +221,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     }
     func clear() {
         faceTimer?.invalidate(); faceBusy=false; expected=0; requestedFace=nil
-        faceIDs=[]; activeFace=nil; faceStatus="Read the installed faces from your watch."
+        imageIDs=nil; faceIDs=[]; activeFace=nil; faceStatus="Read the installed faces from your watch."
         deadline?.invalidate(); poll?.invalidate(); stale?.invalidate(); retry?.invalidate()
         activityTimer?.invalidate(); firstSync = false; stream = false; fetching = false
         pendingWrites = []; activity = nil; activityStatus = "Waiting for watch"

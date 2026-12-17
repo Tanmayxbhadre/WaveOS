@@ -46,6 +46,16 @@ import Foundation
         precondition(Faces.select(-1,from:[-1]) == nil)
         w.faceIDs=[1,2];w.activeFace=2;w.clear()
         precondition(w.faceIDs.isEmpty && w.activeFace == nil && !w.faceBusy)
-        print("All 46 checks passed")
+        precondition(Faces.images(Data([130,19,5,0,0])) == [])
+        let reply=Data([130,19,9,0,2,1,0,2,1])
+        precondition(Faces.images(reply) == [1,258])
+        precondition(Faces.list(reply) == nil)
+        precondition(Faces.images(reply.dropLast()) == nil)
+        precondition(Faces.images(Data([130,19,9,0,2,1,0,1,0])) == nil)
+        precondition(Faces.images(Data([130,19,5,0,1])) == nil)
+        precondition(Faces.images(Data([130,13,5,0,0])) == nil)
+        w.imageIDs=[3]; w.clear()
+        precondition(w.imageIDs == nil)
+        print("All 54 checks passed")
     }
 }
