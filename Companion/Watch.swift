@@ -17,6 +17,20 @@ enum Faces {
         let ids=stride(from:5,to:b.count,by:2).map{Int(b[$0])+256*Int(b[$0+1])}
         return Set(ids).count==ids.count ? ids : nil
     }
+    struct Background: Equatable {
+        let face:Int
+        let image:Int
+        var label:String { "Face #\(face) → Image ID \(image)" }
+    }
+
+    static func backgrounds(_ data:Data) -> [Background]? {
+        let b=Array(data)
+        guard b.count>=5, b.starts(with:[130,22]),
+              b.count==Int(b[2])+256*Int(b[3]), b.count==5+4*Int(b[4]) else { return nil }
+        func word(_ i:Int) -> Int { Int(b[i]) + 256*Int(b[i+1]) }
+        return stride(from:5,to:b.count,by:4).map { Background(face:word($0),image:word($0+2)) }
+    }
+
     static func select(_ id:Int,from ids:[Int]) -> Data? {
         guard ids.contains(id), (0...255).contains(id) else {return nil}
         return Data([2,143,6,0,UInt8(id),0])
@@ -114,6 +128,12 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         scan()
     }
     @Published var imageIDs:[Int]?
+    @Published var backgrounds:[Faces.Background]?
+    func readBackgrounds() {
+        guard heartReady, !listening, !changing, !faceBusy, !fetching, device != nil, rx != nil, tx != nil else { return }
+        backgrounds=nil
+        askFace(22)
+    }
     func readImages() {
         guard heartReady, !listening, !changing, !faceBusy, !fetching, device != nil, rx != nil, tx != nil else { return }
         imageIDs=nil
@@ -134,10 +154,11 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         guard let tx = tx, let p = device else { endFaces("Reconnect and retry."); return }
         faceTimer?.invalidate()
         expected = cmd; faceBusy = true
-        faceStatus = cmd == 19 ? "Reading image IDs…" : cmd == 13 ? "Reading installed faces…" : cmd == 15 ? "Checking current face…" : "Switching face…"
+        faceStatus = cmd == 22 ? "Reading backgrounds…" : cmd == 19 ? "Reading image IDs…" : cmd == 13 ? "Reading installed faces…" : cmd == 15 ? "Checking current face…" : "Switching face…"
         faceTimer = Timer.scheduledTimer(withTimeInterval:6,repeats:false){ [weak self] _ in
             guard let self else { return }
             if self.expected == 143 { self.askFace(15) }
+            else if self.expected == 22 { self.endFaces("No background reply. Support is unconfirmed.") }
             else if self.expected == 19 { self.endFaces("No image list received. This firmware may not support the request.") }
             else if self.expected == 15 && self.requestedFace == nil { self.askFace(13) }
             else { self.endFaces("No reply. Wake the watch and refresh.") }
@@ -162,6 +183,13 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         let b=Array(d)
         guard b.count>=4, b.count==Int(b[2])+256*Int(b[3]) else { endFaces("Incomplete face response. Refresh to retry."); return }
         switch expected {
+        case 22:
+            guard let pairs=Faces.backgrounds(d) else {
+                endFaces("Unknown background reply (\(b.count) bytes, first field \(b.dropFirst(4).first.map{String($0)} ?? "absent")).")
+                return
+            }
+            backgrounds=pairs
+            endFaces(pairs.isEmpty ? "No background mappings reported." : "Watch reported \(pairs.count) background mappings.")
         case 19:
             guard let images=Faces.images(d) else { endFaces("Unrecognized image list. No changes made."); return }
             imageIDs=images
@@ -221,7 +249,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     }
     func clear() {
         faceTimer?.invalidate(); faceBusy=false; expected=0; requestedFace=nil
-        imageIDs=nil; faceIDs=[]; activeFace=nil; faceStatus="Read the installed faces from your watch."
+        backgrounds=nil; imageIDs=nil; faceIDs=[]; activeFace=nil; faceStatus="Read the installed faces from your watch."
         deadline?.invalidate(); poll?.invalidate(); stale?.invalidate(); retry?.invalidate()
         activityTimer?.invalidate(); firstSync = false; stream = false; fetching = false
         pendingWrites = []; activity = nil; activityStatus = "Waiting for watch"

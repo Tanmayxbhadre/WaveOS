@@ -56,6 +56,17 @@ import Foundation
         precondition(Faces.images(Data([130,13,5,0,0])) == nil)
         w.imageIDs=[3]; w.clear()
         precondition(w.imageIDs == nil)
-        print("All 54 checks passed")
+        let mappings=Data([130,22,13,0,2,6,0,229,3,1,1,2,0])
+        precondition(Faces.backgrounds(mappings) == [.init(face:6,image:997),.init(face:257,image:2)])
+        precondition(Faces.backgrounds(Data([130,22,5,0,0])) == [])
+        precondition(Faces.backgrounds(Data([130,22,5,0,1])) == nil)
+        precondition(Faces.backgrounds(Data([130,19,5,0,0])) == nil)
+        precondition(Faces.backgrounds(Data([130,22,5,1,0])) == nil)
+        precondition(Faces.backgrounds(mappings.dropLast()) == nil)
+        precondition(Faces.backgrounds(Data()) == nil)
+        precondition(Faces.images(mappings) == nil)
+        w.backgrounds=Faces.backgrounds(mappings); w.clear()
+        precondition(w.backgrounds == nil)
+        print("All 63 checks passed")
     }
 }

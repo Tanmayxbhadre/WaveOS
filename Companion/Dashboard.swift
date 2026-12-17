@@ -172,12 +172,14 @@ struct Dashboard: View {
                                     .controlSize(.large).disabled(id>255 || w.activeFace==id || w.faceBusy || w.fetching || w.listening || !w.faceIDs.contains(w.activeFace ?? -1))
                             }
                         }
-                    }.frame(height:138)
+                    }.frame(height:105)
                 }
                 Divider()
                 HStack {
                     Text("Image storage").font(.headline)
                     Spacer()
+                    Button("Read backgrounds"){w.readBackgrounds()}
+                        .disabled(w.faceBusy || w.listening || w.changing || w.fetching || !w.heartReady)
                     Button("Read image IDs"){w.readImages()}
                         .disabled(w.faceBusy || w.listening || w.changing || w.fetching || !w.heartReady)
                 }
@@ -185,9 +187,15 @@ struct Dashboard: View {
                     ScrollView {
                         Text(ids.isEmpty ? "No image IDs reported" : ids.map{String($0)}.joined(separator:", "))
                             .font(.body.monospacedDigit()).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
-                    }.frame(height:48)
+                    }.frame(height:32)
                 }
-                Text("Read only • Image IDs do not indicate free watch-face slots.").font(.caption).foregroundStyle(.secondary)
+                if let pairs=w.backgrounds, !pairs.isEmpty {
+                    ScrollView {
+                        Text(pairs.map(\.label).joined(separator:"\n"))
+                            .font(.body.monospacedDigit()).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
+                    }.frame(height:min(140,CGFloat(pairs.count)*20))
+                }
+                Text("Read only • A mapping does not mean an image can be replaced.").font(.caption).foregroundStyle(.secondary)
                 HStack {
                     Button("Refresh faces"){w.readFaces()}.disabled(w.faceBusy || w.listening || w.fetching || !w.heartReady)
                     if w.faceBusy {ProgressView().controlSize(.small)}

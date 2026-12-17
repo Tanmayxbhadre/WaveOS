@@ -1,4 +1,4 @@
-# WaveOS Companion 0.6
+# WaveOS Companion 0.7
 
 Made for the Apple silicon Mac and your Wave Neo Plus. Requires macOS 14 or newer. The bundled app is locally signed and has no Apple notarization. To rebuild from the included source with Apple Command Line Tools, open Terminal in this folder and run:
 
@@ -32,3 +32,9 @@ Open Collection even while disconnected. Select any design to enlarge it and use
 Connect, stop heart rate, wait for activity sync, then open Faces and click Read image IDs. This optional query sends 02 13 04 00 from the KaHa SDK GetImageIdListReq. Only single-frame responses with a matching header, length, count and unique little-endian IDs are accepted. The list clears on disconnect. Silence or a fragmented reply is inconclusive. Image IDs are separate from installed face IDs and cannot establish free space or upload support. WA36V1 compatibility is untested.
 
 Reference [GetImageIdListReq](https://github.com/MinatiScape/boat-crest/blob/master/sources/com/coveiot/sdk/ble/api/request/GetImageIdListReq.java).
+
+## Read backgrounds (experimental)
+
+In Faces, click Read backgrounds. The optional query sends 02 16 04 00. The decoder expects one 82 16 frame with a count and little-endian face/image ID pairs. The count is a working assumption. Unknown frames and timeouts are inconclusive. The displayed pairs are the last successful read, cleared on disconnect or a new query. They do not establish upload permissions. Example mappings in tests are synthetic.
+
+SDK references for [request](https://github.com/MinatiScape/boat-crest/blob/master/sources/com/coveiot/sdk/ble/api/request/GetWatchfaceBackgroundReq.java), [response](https://github.com/MinatiScape/boat-crest/blob/master/sources/com/coveiot/sdk/ble/api/response/GetWatchfaceBackgroundRes.java) and [field order](https://github.com/MinatiScape/boat-crest/blob/master/sources/com/coveiot/sdk/ble/api/model/BleWatchFaceBackgroundInfo.java).
