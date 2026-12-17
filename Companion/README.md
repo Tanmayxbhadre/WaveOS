@@ -1,4 +1,4 @@
-# WaveOS Companion 0.3
+# WaveOS Companion 0.4
 
 Made for the Apple silicon Mac and your Wave Neo Plus. Requires macOS 14 or newer. The bundled app is locally signed and has no Apple notarization. To rebuild from the included source with Apple Command Line Tools, open Terminal in this folder and run:
 
@@ -10,8 +10,15 @@ The activity panel uses the day recorded by the watch, which may differ from the
 
 Battery refreshes every 30 seconds or via the arrow. Signal refreshes every 5 seconds. Wear the watch and choose Listen. The app requests a live measurement from WA36V1 and checks both KaHa and standard Bluetooth data. Click Stop before quitting. After 45 seconds without a sample, WaveOS requests a stop automatically. If Bluetooth drops, check the watch to confirm the sensor stopped. A dash means no current sample. Pulse clears after 15 seconds without a sample. The line shows the latest 40 samples in this session. Stop or disconnect to clear them.
 
-The app only connects to the exact watch name. It reads standard device information and battery data and optionally subscribes to heart rate. Vendor commands request live step updates, daily activity and heart rate start or stop. No firmware updates, analytics, network services or saved health history. The local connection log keeps 60 events in memory. After a dropped connection the app tries again. If scanning times out, click Connect.
+The app only connects to the exact watch name. It reads standard device information and battery data and optionally subscribes to heart rate. Vendor commands request live steps, activity, heart rate and installed face information. Choosing a different installed face and confirming Switch requests a change. No firmware updates, analytics, network services or saved health history. The local connection log keeps 60 events in memory. After a dropped connection the app tries again. If scanning times out, click Connect.
 
 Tests from this folder:
 
     swiftc Watch.swift Tests.swift -o /tmp/WaveOSTests && /tmp/WaveOSTests
+
+## Installed watch faces (experimental)
+Quit older Companion versions. Pause phone Bluetooth, open WaveOS.app and enter the exact Bluetooth name from the watch About page in Watch. This name is stored locally on the Mac. Once connected, open Faces and choose Refresh faces. Wait for activity sync or stop an active heart-rate session first.
+
+Refresh queries the current face and installed IDs. To switch, choose another listed ID, confirm Switch and wait for the watch to report the new current ID. You can select the previous ID to return. IDs higher than 255 are disabled. If the list cannot be confirmed, the selector stays disabled. No custom asset uploads, face deletion or firmware operations are included.
+
+The face protocol is based on the KaHa GetCurrentWatchFaceReq, GetWatchFaceListReq and SetCurrentWatchFaceReq formats. This build still needs validation with WA36V1 firmware 0.00.50.

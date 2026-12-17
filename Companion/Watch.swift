@@ -2,6 +2,26 @@ import Foundation
 import CoreBluetooth
 import Combine
 
+enum Faces {
+    static func current(_ d:Data) -> Int? {
+        let b=Array(d)
+        guard b.count==6, b.starts(with:[130,15,6,0]) else { return nil }
+        return Int(b[4])+256*Int(b[5])
+    }
+    static func list(_ d:Data) -> [Int]? {
+        let b=Array(d)
+        guard b.count>=5, b.starts(with:[130,13]), b.count==Int(b[2])+256*Int(b[3]),
+              b.count==5+2*Int(b[4]) else { return nil }
+        let ids=stride(from:5,to:b.count,by:2).map{Int(b[$0])+256*Int(b[$0+1])}
+        return Set(ids).count==ids.count ? ids : nil
+    }
+    static func select(_ id:Int,from ids:[Int]) -> Data? {
+        guard ids.contains(id), (0...255).contains(id) else {return nil}
+        return Data([2,143,6,0,UInt8(id),0])
+    }
+}
+
+
 struct Activity {
     let steps: Int
     let meters: Float?
@@ -71,7 +91,81 @@ struct Entry: Identifiable {
 }
 
 final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeripheralDelegate {
-    let target = UserDefaults.standard.string(forKey: "WaveOSTarget") ?? "NEOPLUS_XXXX"
+    @Published var faces=false
+    @Published var setup=false
+    @Published var name=""
+    @Published var selection:Int?
+    @Published var target = UserDefaults.standard.string(forKey: "WaveOSTarget") ?? ""
+    @Published var faceIDs:[Int] = []
+    @Published var activeFace:Int?
+    @Published var faceStatus = "Read the installed faces from your watch."
+    @Published var faceBusy = false
+    private var faceTimer:Timer?
+    private var expected:UInt8 = 0
+    private var requestedFace:Int?
+    func configure(_ name:String) {
+        let n = name.trimmingCharacters(in:.whitespacesAndNewlines).uppercased()
+        guard n.range(of:"^NEOPLUS_[0-9A-F]{4}$",options:.regularExpression) != nil else { return }
+        stop()
+        target = n
+        UserDefaults.standard.set(n,forKey:"WaveOSTarget")
+        scan()
+    }
+    func readFaces() {
+        guard heartReady, !listening, !faceBusy, !fetching else { return }
+        faceIDs = []; activeFace = nil; requestedFace = nil
+        askFace(15)
+    }
+    func selectFace(_ id:Int) {
+        guard heartReady, !listening, !faceBusy, !fetching, let current = activeFace,
+              faceIDs.contains(current), faceIDs.contains(id), id != current, (0...255).contains(id) else { return }
+        requestedFace = id
+        askFace(143)
+    }
+    private func askFace(_ cmd:UInt8) {
+        guard let tx = tx, let p = device else { endFaces("Reconnect and retry."); return }
+        faceTimer?.invalidate()
+        expected = cmd; faceBusy = true
+        faceStatus = cmd == 13 ? "Reading installed faces…" : cmd == 15 ? "Checking current face…" : "Switching face…"
+        faceTimer = Timer.scheduledTimer(withTimeInterval:6,repeats:false){ [weak self] _ in
+            guard let self else { return }
+            if self.expected == 143 { self.askFace(15) }
+            else if self.expected == 15 && self.requestedFace == nil { self.askFace(13) }
+            else { self.endFaces("No reply. Wake the watch and refresh.") }
+        }
+        if tx.isNotifying { sendFaceRequest() } else { p.setNotifyValue(true,for:tx) }
+    }
+    private func sendFaceRequest() {
+        guard let rx = rx, let p = device, faceBusy else { return }
+        var data=Data([2,expected,4,0])
+        if expected == 143 {
+            guard let id=requestedFace, let packet=Faces.select(id,from:faceIDs) else { endFaces("Unavailable face"); return }
+            data=packet
+        }
+        pendingWrites.append("face")
+        p.writeValue(data,for:rx,type:.withResponse)
+    }
+    private func endFaces(_ text:String) {
+        faceTimer?.invalidate(); expected=0; faceBusy=false; requestedFace=nil
+        faceStatus=text; log(text)
+    }
+    private func faceReply(_ d:Data) {
+        let b=Array(d)
+        guard b.count>=4, b.count==Int(b[2])+256*Int(b[3]) else { endFaces("Incomplete face response. Refresh to retry."); return }
+        switch expected {
+        case 143: askFace(15)
+        case 15:
+            activeFace=Faces.current(d)
+            if let id=requestedFace { endFaces(activeFace == id ? "Face #\(id) confirmed by watch." : "Change unconfirmed. Refresh to check.") }
+            else { askFace(13) }
+        case 13:
+            guard let ids=Faces.list(d) else { endFaces("Watch returned an unfamiliar face list.");return }
+            faceIDs=ids
+            if let id=activeFace, ids.contains(id) { endFaces("Watch reports \(ids.count) installed faces.") }
+            else { endFaces("Current face could not be matched. Switching disabled.") }
+        default:break
+        }
+    }
     enum Phase: String { case idle = "Offline", scanning = "Searching", linking = "Connecting", online = "Connected" }
     @Published var phase = Phase.idle
     @Published var hint = "Checking Bluetooth access…"
@@ -113,6 +207,8 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         radio = CBCentralManager(delegate:self, queue:.main)
     }
     func clear() {
+        faceTimer?.invalidate(); faceBusy=false; expected=0; requestedFace=nil
+        faceIDs=[]; activeFace=nil; faceStatus="Read the installed faces from your watch."
         deadline?.invalidate(); poll?.invalidate(); stale?.invalidate(); retry?.invalidate()
         activityTimer?.invalidate(); firstSync = false; stream = false; fetching = false
         pendingWrites = []; activity = nil; activityStatus = "Waiting for watch"
@@ -151,6 +247,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     }
     func scan() {
         guard phase == .idle else { return }
+        guard !target.isEmpty else { hint="Choose Watch to enter your Bluetooth name.";return }
         wantsLink = true; retry?.invalidate()
         guard radio != nil else { start(); return }
         guard radio.state == .poweredOn else { centralManagerDidUpdateState(radio); return }
@@ -245,7 +342,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         if heartReady && !firstSync { firstSync = true; syncActivity() }
     }
     func syncActivity() {
-        guard heartReady, let p = device, let tx = tx, !fetching, !listening else { return }
+        guard !faceBusy, heartReady, let p = device, let tx = tx, !fetching, !listening else { return }
         fetching = true; activityStatus = "Syncing…"
         if tx.isNotifying { requestActivity() }
         else {
@@ -285,7 +382,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     }
     func toggleHeart() {
         if listening { finish("Stopped. Click Listen to measure again."); return }
-        guard heartReady, let p = device, let tx = tx, !changing else { return }
+        guard !faceBusy, heartReady, let p = device, let tx = tx, !changing else { return }
         stopSteps(); activityStatus = "Sync paused"
         listening = true; pulse = nil; samples = []
         message = "Opening the heart rate channel…"; log(message)
@@ -317,6 +414,10 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     }
     func peripheral(_ p:CBPeripheral,didUpdateNotificationStateFor ch:CBCharacteristic,error:Error?) {
         guard p === device else { return }
+        if ch === tx && faceBusy {
+            if ch.isNotifying && error == nil { sendFaceRequest() } else { endFaces("Could not open the face channel.") }
+            return
+        }
         if ch === tx && fetching {
             if error != nil || !ch.isNotifying { endSync(nil) } else { requestActivity() }
             return
@@ -336,6 +437,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         guard p === device, ch === rx else { return }
         guard !pendingWrites.isEmpty else { return }
         let kind = pendingWrites.removeFirst()
+        if kind == "face" { if let e=error, faceBusy { endFaces(e.localizedDescription) };return }
         if kind == "activity" { if let e = error, fetching { log(e.localizedDescription); endSync(nil) } else { log("Activity request delivered") }; return }
         if let e = error {
             if kind == "start" && listening { finish("Start failed. " + e.localizedDescription) }
@@ -367,6 +469,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         case "2A37":
             if let bpm = Packet.pulse(d) { receive(bpm) }
         case Packet.tx:
+            if faceBusy && d.starts(with:[130,expected]) { faceReply(d);return }
             if stream {
                 if let total = Activity.parse(d) { endSync(total) }
                 if d.starts(with:[129,147,5,0,1]) { log("Live steps accepted") }

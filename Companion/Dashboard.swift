@@ -24,6 +24,8 @@ struct Dashboard: View {
                 Image(systemName:"waveform").font(.title).foregroundStyle(mint)
                 Text("WaveOS").font(.system(size:26,weight:.bold,design:.rounded))
                 Spacer()
+                Button("Watch"){w.name=w.target;w.setup=true}
+                Button("Faces"){w.faces=true}.disabled(!online)
                 Circle().fill(online ? mint : .orange).frame(width:8,height:8)
                 Text(w.phase.rawValue).foregroundStyle(.secondary)
                 Button(w.phase == .idle ? "Connect" : online ? "Disconnect" : "Cancel") {
@@ -124,6 +126,51 @@ struct Dashboard: View {
         }.padding(18).frame(minWidth:740,minHeight:710)
         .background(LinearGradient(colors:[Color(red:0.06,green:0.13,blue:0.16),Color(red:0.04,green:0.05,blue:0.08)],startPoint:.topLeading,endPoint:.bottomTrailing))
         .preferredColorScheme(.dark)
+        .onAppear { if w.target.isEmpty {w.setup=true} }
+        .sheet(isPresented:$w.setup) {
+            VStack(alignment:.leading,spacing:16){
+                Text("Connect your watch").font(.title2.bold())
+                Text("Enter the Bluetooth name shown in Settings → About.")
+                TextField("NEOPLUS_XXXX",text:$w.name).textFieldStyle(.roundedBorder)
+                HStack {
+                    Button("Cancel"){w.setup=false}
+                    Spacer()
+                    Button("Connect"){w.setup=false;w.configure(w.name)}.keyboardShortcut(.defaultAction)
+                        .disabled(w.name.uppercased().range(of:"^NEOPLUS_[0-9A-F]{4}$",options:.regularExpression)==nil)
+                }
+            }.padding(24).frame(width:440)
+        }
+        .sheet(isPresented:$w.faces) {
+            VStack(alignment:.leading,spacing:18){
+                HStack {
+                    Text("Watch faces").font(.title.bold())
+                    Spacer()
+                    Button("Done"){w.faces=false}.keyboardShortcut(.cancelAction)
+                }
+                Text(w.activeFace.map{"Current face  #\($0)"} ?? "Current face unknown").foregroundStyle(mint)
+                Text(w.listening ? "Stop heart rate before reading faces." : w.fetching ? "Waiting for activity sync…" : w.faceStatus)
+                if !w.faceIDs.isEmpty {
+                    ScrollView {
+                        LazyVGrid(columns:[GridItem(.adaptive(minimum:98))],spacing:10){
+                            ForEach(w.faceIDs,id:\.self){ id in
+                                Button(w.activeFace==id ? "✓ #\(id)" : "Face #\(id)") {w.selection=id}
+                                    .controlSize(.large).disabled(id>255 || w.activeFace==id || w.faceBusy || w.fetching || w.listening || !w.faceIDs.contains(w.activeFace ?? -1))
+                            }
+                        }
+                    }.frame(height:138)
+                }
+                HStack {
+                    Button("Refresh faces"){w.readFaces()}.disabled(w.faceBusy || w.listening || w.fetching || !w.heartReady)
+                    if w.faceBusy {ProgressView().controlSize(.small)}
+                    Spacer()
+                    Text("Installed faces only").foregroundStyle(.secondary)
+                }
+            }.padding(24).frame(width:470)
+            .alert("Switch to face #\(w.selection ?? 0)?",isPresented:Binding(get:{w.selection != nil},set:{if !$0 {w.selection=nil}}),presenting:w.selection){ id in
+                Button("Switch"){w.selectFace(id)}
+                Button("Cancel",role:.cancel){}
+            }
+        }
     }
 }
 @main
