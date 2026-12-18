@@ -244,6 +244,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
             }
             if task.stage == .verify {
                 finishUpload("\(task.name) transfer acknowledged. Check the watch display.")
+                syncActivity()
                 return
             }
             task.stage = .sending

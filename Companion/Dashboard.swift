@@ -82,11 +82,7 @@ struct Dashboard: View {
                 Text("WaveOS").font(.system(size:26,weight:.bold,design:.rounded))
                 Spacer()
                 Button("Collection"){openWindow(id:"collection")}
-                Button("Studio") {
-                    if let page=Bundle.main.url(forResource:"WaveOS-Watch-Studio",withExtension:"html") {
-                        NSWorkspace.shared.open(page)
-                    }
-                }
+                Button("Studio") { openWindow(id:"studio") }
                 Button("Watch"){w.name=w.target;w.setup=true}
                 Button("Faces"){w.faces=true}.disabled(!online)
                 Circle().fill(online ? mint : .orange).frame(width:8,height:8)
@@ -275,6 +271,9 @@ struct WaveOS: App {
             Dashboard(w:watch).onAppear { NSApp.activate(ignoringOtherApps:true); watch.start() }
                 .onDisappear { watch.stop() }.onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)) { _ in watch.stop() }
         }.windowResizability(.contentMinSize).defaultSize(width:790,height:730)
+        Window("WaveOS Watch Studio",id:"studio") {
+            WatchStudio(watch:watch)
+        }.defaultSize(width:1000,height:850)
         Window("WaveOS • First Light",id:"collection") {
             VStack(spacing:0) {
                 CollectionPreview()

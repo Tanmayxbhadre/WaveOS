@@ -1,4 +1,4 @@
-# WaveOS Companion 0.12
+# WaveOS Companion 0.13
 
 Made for the Apple silicon Mac and your Wave Neo Plus. Requires macOS 14 or newer. The bundled app is locally signed and has no Apple notarization. To rebuild from the included source with Apple Command Line Tools, open Terminal in this folder and run:
 
@@ -14,7 +14,7 @@ The app only connects to the exact watch name. It reads standard device informat
 
 Tests from this folder:
 
-    swiftc Watch.swift FaceUpload.swift Tests.swift -o /tmp/WaveOSTests && /tmp/WaveOSTests
+    swiftc Watch.swift FaceUpload.swift StudioFace.swift Tests.swift -o /tmp/WaveOSTests && /tmp/WaveOSTests
 
 ## Installed watch faces (experimental)
 Quit older Companion versions. Pause phone Bluetooth, open WaveOS.app and enter the exact Bluetooth name from the watch About page in Watch. This name is stored locally on the Mac. Once connected, open Faces and choose Refresh faces. Wait for activity sync or stop an active heart-rate session first.
@@ -60,3 +60,10 @@ Export background PNG saves the artwork for Crest. In Crest, select My creation 
 Open Faces and refresh. With custom face #16385 active on WA36V1 firmware 0.00.50, choose Apply to Watch and select the verified Sahyadri or Tide test file. Confirm the replacement and keep the watch connected until it acknowledges the transfer. Both assets replace the same slot. The face ID readback confirms the active slot. The watch display confirms the artwork.
 
 The two files are local to the original test and are excluded from this repository and app bundle. The app only accepts those two exact file contents. The direct transfer was verified on the physical watch with the command-line prototype. The Companion controls use the same packet format and still need an on-watch test.
+
+
+## Apply a Studio background in 0.13
+
+Connect the watch and select custom face #16385 on the watch. Open Studio, choose or import a background, then click Apply Background to Watch. If the button is unavailable, click Refresh faces. On first use select the verified sahyadri-captured.bin. WaveOS validates the exact template and stores a private copy under Application Support.
+
+Studio sends the 240 × 282 background to slot #16385 using the proven transfer. The template controls watch typography, clock and date position. The editable preview layout remains in the Studio design file. Export Background PNG and Save Design remain available for browser use.

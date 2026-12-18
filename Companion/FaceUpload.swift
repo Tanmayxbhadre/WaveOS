@@ -3,6 +3,11 @@ import Foundation
 
 struct FaceUpload {
     static let slot = 16385
+    static func isTemplate(_ bytes: Data) -> Bool {
+        bytes.count == 227544 && SHA256.hash(data:bytes).map { String(format:"%02x",$0) }.joined()
+            == "8feb3a3a6192fbbf8a28d108c96cdcb7cb403d1370c1b8fa52c3d55d7070489a"
+    }
+
     let name: String
     let chunks: [Data]
     var sent = 0
@@ -21,6 +26,11 @@ struct FaceUpload {
         default: throw CocoaError(.fileReadCorruptFile)
         }
         chunks = Self.packets(data)
+    }
+
+    init(template: Data, background: Data) throws {
+        name = "Studio background"
+        chunks = Self.packets(try StudioFace.replaceBackground(in:template, with:background))
     }
 
     private static func packets(_ bytes: Data) -> [Data] {

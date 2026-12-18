@@ -63,7 +63,7 @@ const background = document.createElement("canvas");
 background.width=240; background.height=282;
 const backdrop=background.getContext("2d");
 let design=normalise({version:1,art:"Sahyadri",font:"system",colour:"#ffffff",dateVisible:true,time:{x:120,y:65,size:47},date:{x:120,y:101,size:16}});
-let drag=null, generation=0;
+let drag=null, generation=0, renderedGeneration=-1;
 function image(src) {
     return new Promise((resolve,reject)=>{
         const photo=new Image();
@@ -86,6 +86,7 @@ async function apply(next, token) {
     if (photo) cover(backdrop,photo);
     design=next;
     by("export").href=background.toDataURL("image/png");
+    renderedGeneration=token;
     sync();
     by("status").textContent="";
 }
@@ -176,6 +177,7 @@ by("project").onchange=event=>{
         await apply(normalise(JSON.parse(await file.text())),token);
     });
 };
+window.waveOSBackgroundForUpload = () => renderedGeneration === generation ? by("export").href : null;
 run(token=>apply(design,token));
 setInterval(draw,1000);
 </script>
