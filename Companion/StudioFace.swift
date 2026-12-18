@@ -110,7 +110,22 @@ enum StudioFace {
             }
         }
         applyAppearance(appearance, to:&result)
+        // The header stores CRC-16/CCITT-FALSE over the descriptor and layout table.
+        let checksum = layoutChecksum(result[10..<692])
+        result[6] = UInt8(truncatingIfNeeded:checksum)
+        result[7] = UInt8(checksum >> 8)
         return result
+    }
+
+    static func layoutChecksum(_ data: Data) -> UInt16 {
+        var crc: UInt16 = 0xffff
+        for byte in data {
+            crc ^= UInt16(byte) << 8
+            for _ in 0..<8 {
+                crc = (crc & 0x8000) == 0 ? crc << 1 : (crc << 1) ^ 0x1021
+            }
+        }
+        return crc
     }
 
     private static func applyAppearance(_ appearance: WatchAppearance, to face: inout Data) {

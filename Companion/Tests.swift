@@ -101,6 +101,7 @@ import Foundation
         precondition(!w.canSelectFace(1))
         w.listening=false; w.selection=1; w.clear()
         precondition(w.selection == nil && !w.canSelectFace(1))
-        print("All 80 checks passed")
+        precondition(StudioFace.layoutChecksum(Data("123456789".utf8)) == 0x29b1)
+        print("All 81 checks passed")
     }
 }
