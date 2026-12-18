@@ -11,11 +11,15 @@ final class StudioSession: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
         guard let web, !preparing, watch.canUpload else { return }
         preparing = true
         message = ""
-        web.evaluateJavaScript("window.waveOSBackgroundForUpload?.() ?? null") { [weak self] result,error in
+        web.evaluateJavaScript("window.waveOSFaceForUpload?.() ?? null") { [weak self] result,error in
             guard let self else { return }
             defer { self.preparing = false }
             let prefix = "data:image/png;base64,"
-            guard error == nil, let encoded = result as? String,
+            guard error == nil, let payload = result as? [String:Any],
+                  let encoded = payload["png"] as? String,
+                  let settings = payload["appearance"] as? [String:Any],
+                  let settingsJSON = try? JSONSerialization.data(withJSONObject:settings),
+                  let appearance = try? JSONDecoder().decode(WatchAppearance.self,from:settingsJSON),
                   encoded.hasPrefix(prefix), encoded.utf8.count <= 667_000,
                   let png = Data(base64Encoded:String(encoded.dropFirst(prefix.count))) else {
                 self.message = "Wait for the background to load, then try again."
@@ -29,7 +33,7 @@ final class StudioSession: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
                 self.message = "Choose the verified Sahyadri capture and make sure WaveOS can save to Application Support."
                 return
             }
-            do { watch.startUpload(try FaceUpload(template:original,background:png)) }
+            do { watch.startUpload(try FaceUpload(template:original,background:png,appearance:appearance)) }
             catch { self.message = "WaveOS could not prepare this background." }
         }
     }
@@ -94,7 +98,7 @@ struct WatchStudio: View {
                     Button("Apply to Watch") { session.apply(to:watch) }
                         .buttonStyle(.borderedProminent)
                         .disabled(!watch.canUpload || page == nil || session.preparing)
-                    Text("Replaces the background in custom face #16385.")
+                    Text("Updates the design in custom face #16385.")
                         .font(.caption).foregroundStyle(.secondary)
                     Spacer()
                 }

@@ -28,9 +28,9 @@ struct FaceUpload {
         chunks = Self.packets(data)
     }
 
-    init(template: Data, background: Data, name: String = "Studio background") throws {
+    init(template: Data, background: Data, name: String = "Studio face", appearance: WatchAppearance = .init()) throws {
         self.name = name
-        chunks = Self.packets(try StudioFace.replaceBackground(in:template, with:background))
+        chunks = Self.packets(try StudioFace.replaceBackground(in:template, with:background, appearance:appearance))
     }
 
     private static func packets(_ bytes: Data) -> [Data] {

@@ -1,4 +1,4 @@
-# WaveOS Companion 0.15
+# WaveOS Companion 0.16
 
 Made for the Apple silicon Mac and your Wave Neo Plus. Requires macOS 14 or newer. The bundled app is locally signed and has no Apple notarization. To rebuild from the included source with Apple Command Line Tools, open Terminal in this folder and run:
 
@@ -78,3 +78,9 @@ A personal build may include the verified template as an app resource. The publi
 ## Quick photo upload in 0.15
 
 Connect the watch and click Apply Photo to Watch on the main window. The photo picker starts the upload when you click Apply Photo. Companion centre-crops the photo to 240 × 282 and checks the active face before sending. Select custom face #16385 on the watch if the check fails. The watch keeps the template clock and date. Studio has a direct Apply to Watch button at the top for edited backgrounds.
+
+## Watch face customization in 0.16
+
+Open Studio inside Companion. The live clock supports its original typeface, Serif and Mono, a compact size range, colour and position. The live date supports colour, position and visibility. Background controls include dimming, a coloured frame and a short label with its own font and colour. Choose Apply to Watch to send the artwork and live widget settings to slot #16385.
+
+The app validates the existing Sahyadri template, then edits only its verified background, position records and glyph blocks. Default settings produce the previously tested Tide payload byte for byte. Generated settings and upload packet reconstruction were tested offline. New customization options require confirmation on the physical watch.

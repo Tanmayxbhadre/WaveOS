@@ -7,7 +7,7 @@
 *{box-sizing:border-box}body{margin:0;background:#101617;color:#e8f0ed;font:15px system-ui,sans-serif;color-scheme:dark}main{max-width:960px;margin:auto;padding:clamp(16px,4vw,44px)}h1{font-size:clamp(28px,5vw,46px);letter-spacing:-.05em;margin:0}h2{font-size:17px;margin:0 0 14px}p{color:#aac0b8;line-height:1.5}header{margin-bottom:24px}.workspace{display:grid;grid-template-columns:1.1fr 1fr;gap:16px}.card{border:1px solid #324746;border-radius:22px;background:#172222;padding:22px}.preview{text-align:center;display:grid;align-content:center;justify-items:center;min-width:0;background:radial-gradient(ellipse at 50% 45%,#2f4945,#172222 74%)}canvas{display:block;width:min(100%,300px);height:auto;border:5px solid #53645e;border-radius:23% / 20%;box-shadow:0 16px 34px #080e0e;background:#000;touch-action:none}.buttons{display:flex;flex-wrap:wrap;gap:8px}button,select,input::file-selector-button,a.button{border:1px solid #45605a;background:#233330;border-radius:10px;color:inherit;padding:9px 12px;font:inherit;cursor:pointer}button:hover,a.button:hover{background:#34504a}button[aria-pressed=true]{border-color:#8fe4c3;color:#a9f3d4}.primary{background:#9be6c6;color:#112520;font-weight:650}.primary:hover{color:#fff}a.button{text-decoration:none;display:inline-block}[hidden]{display:none!important}fieldset{border:0;border-top:1px solid #324746;margin:18px 0 0;padding:12px 0 0}legend{padding-right:8px;font-weight:650}label{display:block;margin:9px 0}input[type=range]{width:100%;accent-color:#9be6c6}input[type=file]{max-width:100%}input[type=color]{vertical-align:middle;margin-left:8px}footer{margin-top:16px}#status{min-height:1.5em}small{color:#aac0b8}@media(max-width:660px){.workspace{grid-template-columns:1fr}.card{padding:16px}}
 .companion .browser-only,.app-only{display:none}.companion .app-only{display:block}</style>
 <main>
-<header><h1>WaveOS Watch Studio</h1><p class="browser-only">Design a face for the Wave Neo Plus and export its background.</p><p class="app-only">Choose a background for your watch. Arrange the clock and date to preview your design.</p></header>
+<header><h1>WaveOS Watch Studio</h1><p class="browser-only">Design a face for the Wave Neo Plus and export its background.</p><p class="app-only">Design the live clock, date and background for your watch.</p></header>
 <div class="workspace">
 <section class="card preview" aria-label="Watch preview">
 <canvas id="preview" width="240" height="282" aria-label="Live preview. Use the position sliders to move the time and date with a keyboard."></canvas>
@@ -19,7 +19,7 @@
 <div class="buttons"><button data-art="Sahyadri">Sahyadri</button><button data-art="Tide">Tide</button><button data-art="Black">Black</button></div>
 <label for="photo">Import a photo</label>
 <input id="photo" type="file" accept="image/*">
-<fieldset><legend>Clock and date</legend>
+<fieldset class="browser-only"><legend>Clock and date preview</legend>
 <label>Typeface <select id="font"><option value="system">Sans</option><option value="serif">Serif</option><option value="mono">Mono</option></select></label>
 <label>Text colour <input id="colour" type="color"></label>
 <label><input id="dateVisible" type="checkbox"> Show date</label>
@@ -27,6 +27,25 @@
 <label for="x">Horizontal position</label><input type="range" id="x" min="0" max="240">
 <label for="y">Vertical position</label><input type="range" id="y" min="0" max="282">
 <label for="size">Text size</label><input type="range" id="size" min="10" max="100">
+</fieldset>
+<fieldset class="app-only"><legend>Live clock and date</legend>
+<label>Clock colour <input id="clockColour" type="color"></label>
+<label>Clock typeface <select id="clockStyle"><option value="original">Original</option><option value="serif">Serif</option><option value="mono">Mono</option></select></label>
+<label for="clockScale">Clock size</label><input type="range" id="clockScale" min="65" max="100">
+<label>Date colour <input id="dateColour" type="color"></label>
+<label><input id="showDate" type="checkbox"> Show date on watch</label>
+<label for="clockX">Clock left or right</label><input type="range" id="clockX" min="-40" max="40">
+<label for="clockY">Clock up or down</label><input type="range" id="clockY" min="-28" max="120">
+<label for="dateX">Date left or right</label><input type="range" id="dateX" min="-40" max="40">
+<label for="dateY">Date up or down</label><input type="range" id="dateY" min="-45" max="140">
+</fieldset>
+<fieldset><legend>Background details</legend>
+<label>Frame colour <input id="frameColour" type="color"></label>
+<label for="frameWidth">Frame width</label><input id="frameWidth" type="range" min="0" max="12">
+<label for="shade">Background dimming</label><input id="shade" type="range" min="0" max="70">
+<label>Bottom label <input id="caption" maxlength="24" placeholder="Optional"></label>
+<label>Label font <select id="captionFont"><option value="system">Sans</option><option value="serif">Serif</option><option value="mono">Mono</option></select></label>
+<label>Label colour <input id="captionColour" type="color"></label>
 </fieldset>
 </section>
 </div>
@@ -36,13 +55,34 @@
 <button id="load">Open design</button><input id="project" type="file" accept=".json,application/json" hidden>
 </div>
 <p class="browser-only">Export the background if you want to use it in a different editor.</p>
-<small>The PNG contains the background. The design file preserves your preview settings.</small>
+<small>The PNG contains the artwork and decorations. The design file also saves the clock and date settings.</small>
 <p id="status" aria-live="polite"></p></footer>
 </main>
 <script>
 const presets = /* PRESETS */ {};
 const fonts = {system:"system-ui", serif:"Georgia,serif", mono:"monospace"};
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+const watchOffsets = {clockX:[-40,40],clockY:[-28,120],dateX:[-40,40],dateY:[-45,140]};
+const colourOr = (value, fallback) => typeof value==="string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+const sliderOr = (value, low, high) => Number.isFinite(value) ? Math.round(clamp(value,low,high)) : 0;
+const inCompanion = () => document.documentElement.classList.contains("companion");
+function watchAppearance(raw = {}) {
+    return {
+        ...Object.fromEntries(Object.entries(watchOffsets).map(([key,[low,high]])=>[key,sliderOr(raw[key],low,high)])),
+        clockStyle:["original","serif","mono"].includes(raw.clockStyle)?raw.clockStyle:"original",
+        clockScale:Number.isFinite(raw.clockScale)?sliderOr(raw.clockScale,65,100):100,
+        clockColour:colourOr(raw.clockColour,"#ffffff"),dateColour:colourOr(raw.dateColour,"#ffffff"),
+        showDate:raw.showDate!==false
+    };
+}
+function artwork(raw = {}) {
+    return {
+        frameColour:colourOr(raw.frameColour,"#ffffff"),frameWidth:sliderOr(raw.frameWidth,0,12),
+        shade:sliderOr(raw.shade,0,70),caption:typeof raw.caption==="string"?raw.caption.slice(0,24):"",
+        captionFont:Object.hasOwn(fonts,raw.captionFont)?raw.captionFont:"system",
+        captionColour:colourOr(raw.captionColour,"#ffffff")
+    };
+}
 function normalise(raw) {
     if (!raw || raw.version !== 1) throw new Error("Choose a WaveOS design file.");
     const art = raw.art;
@@ -55,7 +95,8 @@ function normalise(raw) {
     }
     return {version:1,art,photo:art==="Photo"?raw.photo:"",font:Object.hasOwn(fonts,raw.font)?raw.font:"system",
         colour:typeof raw.colour==="string" && /^#[a-f0-9]{6}$/i.test(raw.colour)?raw.colour:"#ffffff",
-        dateVisible:raw.dateVisible===true,time:layer("time"),date:layer("date")};
+        dateVisible:raw.dateVisible===true,time:layer("time"),date:layer("date"),
+        watch:watchAppearance(raw.watch ?? {}),artwork:artwork(raw.artwork ?? {})};
 }
 const by = id => document.getElementById(id);
 const canvas = by("preview"), context = canvas.getContext("2d");
@@ -63,7 +104,7 @@ const background = document.createElement("canvas");
 background.width=240; background.height=282;
 const backdrop=background.getContext("2d");
 let design=normalise({version:1,art:"Sahyadri",font:"system",colour:"#ffffff",dateVisible:true,time:{x:120,y:65,size:47},date:{x:120,y:101,size:16}});
-let drag=null, generation=0, renderedGeneration=-1;
+let drag=null, generation=0, renderedGeneration=-1, currentPhoto=null;
 function image(src) {
     return new Promise((resolve,reject)=>{
         const photo=new Image();
@@ -77,15 +118,39 @@ function cover(ctx,photo) {
     const w=photo.naturalWidth*scale,h=photo.naturalHeight*scale;
     ctx.drawImage(photo,(240-w)/2,(282-h)/2,w,h);
 }
+function paintBackground() {
+    const style = design.artwork;
+    backdrop.fillStyle="#000";
+    backdrop.fillRect(0,0,240,282);
+    if(currentPhoto) cover(backdrop,currentPhoto);
+    if(style.shade){
+        backdrop.fillStyle="rgba(0,0,0,"+(style.shade/100)+")";
+        backdrop.fillRect(0,0,240,282);
+    }
+    if(style.frameWidth){
+        const inset=style.frameWidth+2;
+        backdrop.strokeStyle=style.frameColour;
+        backdrop.lineWidth=style.frameWidth;
+        backdrop.beginPath();
+        backdrop.roundRect(inset,inset,240-2*inset,282-2*inset,25);
+        backdrop.stroke();
+    }
+    if(style.caption){
+        backdrop.font="600 15px "+fonts[style.captionFont];
+        backdrop.fillStyle=style.captionColour;
+        backdrop.textAlign="center";
+        backdrop.textBaseline="middle";
+        backdrop.fillText(style.caption,120,251,204);
+    }
+    by("export").href=background.toDataURL("image/png");
+}
 async function apply(next, token) {
     const src=next.art==="Photo"?next.photo:presets[next.art];
     const photo=src?await image(src):null;
-    if (token!==generation) return;
-    backdrop.fillStyle="#000";
-    backdrop.fillRect(0,0,240,282);
-    if (photo) cover(backdrop,photo);
+    if(token!==generation) return;
+    currentPhoto=photo;
     design=next;
-    by("export").href=background.toDataURL("image/png");
+    paintBackground();
     renderedGeneration=token;
     sync();
     by("status").textContent="";
@@ -107,6 +172,20 @@ function draw() {
         context.stroke();
     }
     const now=new Date();
+    if(inCompanion()) {
+        const w=design.watch;
+        context.textAlign="center";context.textBaseline="middle";
+        context.font="600 "+(33*w.clockScale/100)+"px "+({original:"system-ui",serif:"Georgia,serif",mono:"monospace"}[w.clockStyle]);
+        context.fillStyle=w.clockColour;
+        const time = new Intl.DateTimeFormat(undefined,{hour:"2-digit",minute:"2-digit",hour12:false}).format(now);
+        context.fillText(time,126+w.clockX,57+w.clockY,95);
+        if(w.showDate) {
+            context.font="600 13px system-ui";
+            context.fillStyle=w.dateColour;
+            context.fillText(dateFormat.format(now),118+w.dateX,107+w.dateY,78);
+        }
+        return;
+    }
     context.textAlign="center";context.textBaseline="middle";context.fillStyle=design.colour;
     for(const [key,text] of [["time",timeFormat.format(now)],["date",dateFormat.format(now)]]) {
         if(key==="date" && !design.dateVisible) continue;
@@ -116,6 +195,11 @@ function draw() {
     }
 }
 function sync() {
+    for(const [key,value] of Object.entries(design.watch)) {
+        if(key==="showDate") by(key).checked=value;
+        else by(key).value=value;
+    }
+    for(const [key,value] of Object.entries(design.artwork)) by(key).value=value;
     for(const name of ["font","colour"]) by(name).value=design[name];
     by("dateVisible").checked=design.dateVisible;
     for(const name of ["x","y","size"]) by(name).value=design[by("layer").value][name];
@@ -129,6 +213,17 @@ for(const name of ["font","colour","dateVisible"]) by(name).oninput=event=>{
 };
 by("layer").onchange=sync;by("grid").onchange=draw;
 for(const name of ["x","y","size"]) by(name).oninput=event=>{design[by("layer").value][name]=Number(event.target.value);draw();};
+for(const key of Object.keys(design.watch)) by(key).oninput=event=>{
+    const target=event.target;
+    design.watch[key]=target.type==="checkbox"?target.checked:target.type==="range"?Number(target.value):target.value;
+    draw();
+};
+for(const key of Object.keys(design.artwork)) by(key).oninput=event=>{
+    const target=event.target;
+    design.artwork[key]=target.type==="range"?Number(target.value):target.value;
+    paintBackground();
+    draw();
+};
 function point(event) {
     const r=canvas.getBoundingClientRect(), border=canvas.clientLeft;
     return {x:clamp((event.clientX-r.left-border)*240/canvas.clientWidth,0,240),
@@ -137,6 +232,13 @@ function point(event) {
 canvas.onpointerdown=event=>{
     if(drag || event.button!==0) return;
     const p=point(event);
+    if(inCompanion()) {
+        const w=design.watch;
+        const key=w.showDate && Math.abs(p.y-(107+w.dateY))<Math.abs(p.y-(57+w.clockY))?"date":"clock";
+        drag={id:event.pointerId,watch:true,key,dx:w[key+"X"]-p.x,dy:w[key+"Y"]-p.y};
+        canvas.setPointerCapture(event.pointerId);
+        return;
+    }
     const key=design.dateVisible && Math.abs(p.y-design.date.y)<Math.abs(p.y-design.time.y)?"date":"time";
     drag={id:event.pointerId,key,dx:design[key].x-p.x,dy:design[key].y-p.y};
     by("layer").value=key;sync();
@@ -144,7 +246,15 @@ canvas.onpointerdown=event=>{
 };
 canvas.onpointermove=event=>{
     if(drag?.id!==event.pointerId) return;
-    const p=point(event), layer=design[drag.key];
+    const p=point(event);
+    if(drag.watch) {
+        const x=drag.key+"X",y=drag.key+"Y";
+        design.watch[x]=sliderOr(p.x+drag.dx,...watchOffsets[x]);
+        design.watch[y]=sliderOr(p.y+drag.dy,...watchOffsets[y]);
+        sync();
+        return;
+    }
+    const layer=design[drag.key];
     layer.x=Math.round(clamp(p.x+drag.dx,0,240));layer.y=Math.round(clamp(p.y+drag.dy,0,282));
     sync();
 };
@@ -177,7 +287,9 @@ by("project").onchange=event=>{
         await apply(normalise(JSON.parse(await file.text())),token);
     });
 };
-window.waveOSBackgroundForUpload = () => renderedGeneration === generation ? by("export").href : null;
+window.waveOSFaceForUpload = () => renderedGeneration === generation
+    ? {png:by("export").href,appearance:{...design.watch}}
+    : null;
 run(token=>apply(design,token));
 setInterval(draw,1000);
 </script>
