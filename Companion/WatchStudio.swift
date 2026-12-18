@@ -5,13 +5,15 @@ import UniformTypeIdentifiers
 final class StudioSession: NSObject, ObservableObject, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate {
     weak var web: WKWebView?
     @Published var message = ""
-    @Published var pending: FaceUpload?
+    @Published var preparing = false
 
-    func prepare() {
-        guard let web else { return }
+    func apply(to watch: Watch) {
+        guard let web, !preparing, watch.canUpload else { return }
+        preparing = true
         message = ""
         web.evaluateJavaScript("window.waveOSBackgroundForUpload?.() ?? null") { [weak self] result,error in
             guard let self else { return }
+            defer { self.preparing = false }
             let prefix = "data:image/png;base64,"
             guard error == nil, let encoded = result as? String,
                   encoded.hasPrefix(prefix), encoded.utf8.count <= 667_000,
@@ -27,7 +29,7 @@ final class StudioSession: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
                 self.message = "Choose the verified Sahyadri capture and make sure WaveOS can save to Application Support."
                 return
             }
-            do { self.pending = try FaceUpload(template:original,background:png) }
+            do { watch.startUpload(try FaceUpload(template:original,background:png)) }
             catch { self.message = "WaveOS could not prepare this background." }
         }
     }
@@ -87,40 +89,23 @@ struct WatchStudio: View {
 
     var body: some View {
         VStack(alignment:.leading,spacing:0) {
-            if let page { StudioWebPage(session:session,page:page) }
-            else { Text("Studio is missing from this build.").padding() }
-            Divider()
             VStack(alignment:.leading,spacing:8) {
                 HStack {
-                    Button("Apply Background to Watch") { session.prepare() }
+                    Button("Apply to Watch") { session.apply(to:watch) }
                         .buttonStyle(.borderedProminent)
-                        .disabled(!watch.canUpload || page == nil || session.pending != nil)
-                    if watch.canReadFaces && watch.phase == .online && !watch.canUpload {
-                        Button("Refresh faces"){watch.readFaces()}
-                    }
+                        .disabled(!watch.canUpload || page == nil || session.preparing)
+                    Text("Replaces the background in custom face #16385.")
+                        .font(.caption).foregroundStyle(.secondary)
                     Spacer()
-
                 }
                 if let progress = watch.uploadProgress { ProgressView(value:progress) }
                 if !session.message.isEmpty { Text(session.message).font(.callout) }
-                if !watch.uploadStatus.isEmpty { Text(watch.uploadStatus).font(.callout) }
-                if !watch.canUpload && !watch.uploading {
-                    Text("Connect your watch and refresh with custom face #16385 active.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Text("The background replaces the artwork in slot #16385. The watch keeps the template clock and date.")
-                    .font(.caption).foregroundStyle(.secondary)
+                else if !watch.uploadStatus.isEmpty { Text(watch.uploadStatus).font(.callout) }
             }.padding(12)
+            Divider()
+            if let page { StudioWebPage(session:session,page:page) }
+            else { Text("Studio is missing from this build.").padding() }
         }
         .frame(minWidth:640,minHeight:560)
-        .confirmationDialog("Replace the active face background?",isPresented:Binding(
-            get:{ session.pending != nil },
-            set:{ if !$0 { session.pending = nil } }
-        ),presenting:session.pending) { upload in
-            Button("Apply Background") { watch.startUpload(upload); session.pending=nil }
-            Button("Cancel",role:.cancel) { session.pending=nil }
-        } message: { _ in
-            Text("Keep your watch connected until the Bluetooth transfer completes.")
-        }
     }
 }

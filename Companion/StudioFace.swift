@@ -4,6 +4,38 @@ import CoreGraphics
 import ImageIO
 
 enum StudioFace {
+    static func cropPhoto(_ url: URL) throws -> Data {
+        let options = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 1600
+        ] as CFDictionary
+        let width = 240.0, height = 282.0
+        guard let source = CGImageSourceCreateWithURL(url as CFURL,nil),
+              let photo = CGImageSourceCreateThumbnailAtIndex(source,0,options),
+              let context = CGContext(data:nil,width:Int(width),height:Int(height),bitsPerComponent:8,
+                                       bytesPerRow:0,space:CGColorSpace(name:CGColorSpace.sRGB)!,
+                                       bitmapInfo:CGImageAlphaInfo.noneSkipLast.rawValue) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        let scale = max(width/Double(photo.width),height/Double(photo.height))
+        let scaledWidth = Double(photo.width)*scale, scaledHeight = Double(photo.height)*scale
+        context.setFillColor(gray:0,alpha:1)
+        context.fill(CGRect(x:0,y:0,width:width,height:height))
+        context.interpolationQuality = .high
+        context.draw(photo,in:CGRect(x:(width-scaledWidth)/2,y:(height-scaledHeight)/2,
+                                     width:scaledWidth,height:scaledHeight))
+        let png = NSMutableData()
+        guard let image = context.makeImage(),
+              let destination = CGImageDestinationCreateWithData(png,"public.png" as CFString,1,nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        CGImageDestinationAddImage(destination,image,nil)
+        guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
+        return png as Data
+    }
+
+
     static func replaceBackground(in original: Data, with png: Data) throws -> Data {
         guard FaceUpload.isTemplate(original) else { throw CocoaError(.fileReadCorruptFile) }
         let width = 240, height = 282, start = 49_748

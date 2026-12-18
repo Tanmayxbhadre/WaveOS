@@ -73,6 +73,23 @@ struct Dashboard: View {
     @ObservedObject var w: Watch
     @Environment(\.openWindow) private var openWindow
     var online: Bool { w.phase == .online }
+    private func applyPhoto() {
+        w.uploadError = ""
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.prompt = "Apply Photo"
+        panel.message = "Choose a photo to replace the current custom background."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            guard let template = try WatchFaceTemplate.loadOrChoose() else { return }
+            let png = try StudioFace.cropPhoto(url)
+            let upload = try FaceUpload(template:template,background:png,name:"Photo")
+            w.startUpload(upload)
+        } catch {
+            w.uploadError = "Could not prepare this photo. Choose a readable image and check the face template."
+        }
+    }
+
     func metric(_ title:String, _ value:String?) -> some View {
         VStack(alignment:.leading,spacing:4) {
             Text(title).font(.caption).foregroundStyle(.secondary)
@@ -120,6 +137,18 @@ struct Dashboard: View {
                     Text(w.signal.map{"\($0) dBm"} ?? "—").font(.headline.monospacedDigit())
                     Text("Signal").foregroundStyle(.secondary)
                 }
+            }.panel()
+            VStack(alignment:.leading,spacing:8) {
+                HStack {
+                    Button("Apply Photo to Watch",action:applyPhoto)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!w.canUpload)
+                    Spacer()
+                    if w.uploading { Text("Keep the watch nearby.").font(.caption) }
+                }
+                if let progress = w.uploadProgress { ProgressView(value:progress) }
+                if !w.uploadError.isEmpty { Text(w.uploadError).font(.callout) }
+                else if !w.uploadStatus.isEmpty { Text(w.uploadStatus).font(.callout) }
             }.panel()
             HStack(spacing:22) {
                 VStack(alignment:.leading,spacing:6) {

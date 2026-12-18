@@ -158,13 +158,13 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     @Published private(set) var uploadProgress: Double?
     var uploading: Bool { uploadProgress != nil }
     var canUpload: Bool {
-        canReadFaces && phase == .online && activeFace == FaceUpload.slot &&
+        canReadFaces && phase == .online &&
         ["v0.00.50","0.00.50"].contains(info["2A26"] ?? "")
     }
 
     func startUpload(_ file: FaceUpload) {
         guard canUpload, let device, let rx, let tx else {
-            uploadStatus = "Refresh faces and confirm active face #16385 on WA36V1 firmware 0.00.50."
+            uploadStatus = "Connect a WA36V1 watch with firmware 0.00.50 and wait for sync to finish."
             return
         }
         guard rx.properties.contains(.writeWithoutResponse), tx.properties.contains(.notify),
@@ -239,7 +239,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
             let current = Faces.current(data)
             activeFace = current
             guard current == FaceUpload.slot else {
-                finishUpload("Expected active face #16385. Check the watch before retrying.")
+                finishUpload("Select the custom face on the watch, then try again.")
                 return
             }
             if task.stage == .verify {
