@@ -107,6 +107,14 @@ import Foundation
         precondition(FaceUpload.acceptsBaseline(16385,restoringOriginal:false))
         precondition(!FaceUpload.acceptsBaseline(nil,restoringOriginal:true))
         precondition(!FaceUpload.acceptsBaseline(65535,restoringOriginal:true))
-        print("All 86 checks passed")
+        precondition(HardwareReport.family(11) == "BB2 update family (0x0B)")
+        precondition(HardwareReport.family(255).contains("Unknown"))
+        precondition(HardwareReport.family(nil) == "Not reported")
+        precondition(HardwareReport.plugAndPlay(Data([1,0x34,0x12,0x78,0x56,1,0]))?.contains("0x1234, product 0x5678") == true)
+        precondition(HardwareReport.plugAndPlay(Data([3,0,0,0,0,0,0])) == nil)
+        precondition(HardwareReport.plugAndPlay(Data([1])) == nil)
+        let report = HardwareReport.text(info:["2A24":"WA36V1","2A25":"Private serial"], familyCode:11,pnp:nil)
+        precondition(report.contains("WA36V1") && report.contains("Unverified") && !report.contains("Private serial"))
+        print("All 93 checks passed")
     }
 }

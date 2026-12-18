@@ -189,7 +189,15 @@ struct Dashboard: View {
                     Spacer(minLength:0)
                 }.frame(maxWidth:.infinity).panel()
                 VStack(alignment:.leading,spacing:10) {
-                    Label("Device details",systemImage:"applewatch").font(.headline).padding(.bottom,3)
+                    HStack {
+                        Label("Device details",systemImage:"applewatch").font(.headline)
+                        Spacer()
+                        Button("Copy hardware report") {
+                            let clipboard = NSPasteboard.general
+                            clipboard.clearContents()
+                            if clipboard.setString(w.hardwareReport,forType:.string) { w.log("Hardware report copied.") }
+                        }.disabled(w.info["2A24"] == nil)
+                    }.padding(.bottom,3)
                     ForEach(["2A24","2A26","2A27","2A29"],id:\.self) { key in
                         HStack {
                             Text(["2A24":"Model","2A26":"Firmware","2A27":"Hardware","2A29":"Manufacturer"][key]!).foregroundStyle(.secondary)
@@ -197,9 +205,11 @@ struct Dashboard: View {
                             Text(w.info[key] ?? "—").monospacedDigit().lineLimit(1).textSelection(.enabled)
                         }
                     }
+                    Text(HardwareReport.family(w.hardwareFamilyCode)).font(.caption)
+                        .foregroundStyle(.secondary).lineLimit(1)
                     Spacer(minLength:0)
                 }.frame(maxWidth:.infinity).panel()
-            }.frame(height:180)
+            }.frame(height:198)
             HStack {
                 Text("Connection log").font(.headline)
                 Spacer()

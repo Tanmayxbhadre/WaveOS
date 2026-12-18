@@ -20,6 +20,35 @@ struct BackgroundCheck {
     }
 }
 
+enum HardwareReport {
+    static let vendorService = "0000D0FF-3C17-D293-8E48-14FE2E4DA212"
+    static let infoCharacteristic = "FFF1"
+
+    static func family(_ code: UInt8?) -> String {
+        guard let code else { return "Not reported" }
+        let value = String(format:"0x%02X",code)
+        return code == 11 ? "BB2 update family (\(value))" : "Unknown update family (\(value))"
+    }
+
+    static func plugAndPlay(_ value: Data) -> String? {
+        let bytes = Array(value)
+        guard bytes.count == 7, bytes[0] == 1 || bytes[0] == 2 else { return nil }
+        func word(_ index: Int) -> Int { Int(bytes[index]) | Int(bytes[index+1]) << 8 }
+        return String(format:"%@ vendor 0x%04X, product 0x%04X, version 0x%04X",
+                      bytes[0] == 1 ? "Bluetooth SIG" : "USB-IF", word(1),word(3),word(5))
+    }
+
+    static func text(info: [String:String], familyCode: UInt8?, pnp: String?) -> String {
+        let fields = [("Model","2A24"),("Hardware revision","2A27"),("Firmware","2A26"),("Manufacturer","2A29")]
+        let identity = fields.map { label,key in "\(label) — \(info[key] ?? "Not reported")" }
+        return (["WaveOS hardware report"] + identity + [
+            "Vendor update family — \(family(familyCode))",
+            "Plug and Play ID — \(pnp ?? "Not reported")",
+            "Exact processor, display and touch controller — Unverified"
+        ]).joined(separator:"\n")
+    }
+}
+
 enum Faces {
     static func current(_ d:Data) -> Int? {
         let b=Array(d)
@@ -357,6 +386,11 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     @Published var phase = Phase.idle
     @Published var hint = "Checking Bluetooth access…"
     @Published var info = [String:String]()
+    @Published private(set) var hardwareFamilyCode: UInt8?
+    @Published private(set) var plugAndPlayID: String?
+    var hardwareReport: String {
+        HardwareReport.text(info:info,familyCode:hardwareFamilyCode,pnp:plugAndPlayID)
+    }
     @Published var level: Int?
     @Published var signal: Int?
     @Published var pulse: Int?
@@ -383,7 +417,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     private var deadline, poll, stale, retry: Timer?
     private var wantsLink = true
     private var attempts = 0
-    private let profile = [Packet.uart:[Packet.rx,Packet.tx],"180A":["2A29","2A24","2A27","2A26"], "180F":["2A19"], "180D":["2A37"]]
+    private let profile = [Packet.uart:[Packet.rx,Packet.tx],"180A":["2A29","2A24","2A27","2A26","2A50"], HardwareReport.vendorService:[HardwareReport.infoCharacteristic], "180F":["2A19"], "180D":["2A37"]]
     func log(_ message: String) {
         events.insert(Entry(text:message), at:0)
         events = Array(events.prefix(60))
@@ -407,7 +441,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         device?.delegate = nil
         device = nil; power = nil; heart = nil
         level = nil; signal = nil; pulse = nil; lastBattery = nil
-        samples = []; info = [:]; heartReady = false; listening = false; changing = false
+        samples = []; info = [:]; hardwareFamilyCode = nil; plugAndPlayID = nil; heartReady = false; listening = false; changing = false
         phase = .idle
     }
     func stop(_ reason: String = "Disconnected") {
@@ -664,6 +698,11 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         if let e = error { log(key + " • " + e.localizedDescription); if key == "2A19" { level = nil; lastBattery = nil }; return }
         guard let d = ch.value else { return }
         switch key {
+        case HardwareReport.infoCharacteristic:
+            guard ch.service?.uuid.uuidString == HardwareReport.vendorService else { return }
+            hardwareFamilyCode = d.first
+        case "2A50":
+            plugAndPlayID = HardwareReport.plugAndPlay(d)
         case "2A19":
             level = Packet.battery(d); lastBattery = level == nil ? nil : Date()
         case "2A37":

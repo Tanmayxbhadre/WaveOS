@@ -1,4 +1,4 @@
-# WaveOS Companion 0.19
+# WaveOS Companion 0.20
 
 Made for the Apple silicon Mac and your Wave Neo Plus. Requires macOS 14 or newer. The bundled app is locally signed and has no Apple notarization. To rebuild from the included source with Apple Command Line Tools, open Terminal in this folder and run:
 
@@ -99,3 +99,13 @@ Studio → Restore Sahyadri reloads the exact original face while a known factor
 ## Studio details in 0.19
 
 Classic, Lower, Split and Clock only configure the live widget positions and date visibility. Move the widgets with sliders or drag them. Sliders show the selected values. Rounded and digit spacing update the native clock glyphs and digit positions. Adjust the artwork tint, label size and label position in Background details. Apply to Watch sends both the edited live settings and the artwork.
+
+## Hardware report in 0.20
+
+After connecting, click Copy hardware report in Device details. The report contains model, firmware, hardware revision, manufacturer, the update-family code if the watch exposes it and the optional Bluetooth Plug and Play ID. The vendor service read is limited to FFF1. This feature does not write to the update service. Serial numbers, Bluetooth addresses, battery and activity readings are excluded.
+
+The RealSil SDK maps code 0x0B to BB2, an update family. An exact SoC, panel controller, touch controller and stock recovery procedure are still needed for the physical OS port.
+
+- [boAt Wave Neo Plus hardware specifications](https://support.boat-lifestyle.com/articles/wearables/watch-wave-neo-plus/65b113fc07d20c2769281ea0)
+- [RealSil device information parser](https://github.com/MinatiScape/boat-crest/blob/master/sources/com/realsil/sdk/dfu/model/DeviceInfo.java)
+- [RealSil family constants](https://github.com/MinatiScape/boat-crest/blob/master/sources/com/realsil/sdk/dfu/DfuConstants.java)
