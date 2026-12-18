@@ -1,4 +1,4 @@
-# WaveOS Companion 0.20
+# WaveOS Companion 0.21
 
 Made for the Apple silicon Mac and your Wave Neo Plus. Requires macOS 14 or newer. The bundled app is locally signed and has no Apple notarization. To rebuild from the included source with Apple Command Line Tools, open Terminal in this folder and run:
 
@@ -109,3 +109,7 @@ The RealSil SDK maps code 0x0B to BB2, an update family. An exact SoC, panel con
 - [boAt Wave Neo Plus hardware specifications](https://support.boat-lifestyle.com/articles/wearables/watch-wave-neo-plus/65b113fc07d20c2769281ea0)
 - [RealSil device information parser](https://github.com/MinatiScape/boat-crest/blob/master/sources/com/realsil/sdk/dfu/model/DeviceInfo.java)
 - [RealSil family constants](https://github.com/MinatiScape/boat-crest/blob/master/sources/com/realsil/sdk/dfu/DfuConstants.java)
+
+## Connection discovery in 0.21
+
+The initial connection discovers the standard Companion services. It accepts an exact match to either the watch's advertised name or the name cached by macOS. In Device details → Hardware report, select Read extra identifiers for the optional FFF1 and Plug and Play reads. Copy report is available independently of these optional reads.

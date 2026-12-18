@@ -115,6 +115,10 @@ import Foundation
         precondition(HardwareReport.plugAndPlay(Data([1])) == nil)
         let report = HardwareReport.text(info:["2A24":"WA36V1","2A25":"Private serial"], familyCode:11,pnp:nil)
         precondition(report.contains("WA36V1") && report.contains("Unverified") && !report.contains("Private serial"))
-        print("All 93 checks passed")
+        w.target = "NEOPLUS_TEST"
+        precondition(w.matchesWatchName(cached:"NEOPLUS_TEST",advertised:"Other advertised name"))
+        precondition(w.matchesWatchName(cached:nil,advertised:"NEOPLUS_TEST"))
+        precondition(!w.matchesWatchName(cached:"NEOPLUS_OTHER",advertised:nil))
+        print("All 96 checks passed")
     }
 }

@@ -192,10 +192,14 @@ struct Dashboard: View {
                     HStack {
                         Label("Device details",systemImage:"applewatch").font(.headline)
                         Spacer()
-                        Button("Copy hardware report") {
-                            let clipboard = NSPasteboard.general
-                            clipboard.clearContents()
-                            if clipboard.setString(w.hardwareReport,forType:.string) { w.log("Hardware report copied.") }
+                        Menu("Hardware report") {
+                            Button("Read extra identifiers") { w.readHardwareIdentifiers() }
+                                .disabled(!w.canReadFaces)
+                            Button("Copy report") {
+                                let clipboard = NSPasteboard.general
+                                clipboard.clearContents()
+                                if clipboard.setString(w.hardwareReport,forType:.string) { w.log("Hardware report copied.") }
+                            }
                         }.disabled(w.info["2A24"] == nil)
                     }.padding(.bottom,3)
                     ForEach(["2A24","2A26","2A27","2A29"],id:\.self) { key in

@@ -417,7 +417,18 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     private var deadline, poll, stale, retry: Timer?
     private var wantsLink = true
     private var attempts = 0
-    private let profile = [Packet.uart:[Packet.rx,Packet.tx],"180A":["2A29","2A24","2A27","2A26","2A50"], HardwareReport.vendorService:[HardwareReport.infoCharacteristic], "180F":["2A19"], "180D":["2A37"]]
+    private let profile = [Packet.uart:[Packet.rx,Packet.tx],"180A":["2A29","2A24","2A27","2A26"], "180F":["2A19"], "180D":["2A37"]]
+    private var discoveringHardware = false
+
+    func readHardwareIdentifiers() {
+        guard phase == .online, canReadFaces, let device, !discoveringHardware else { return }
+        discoveringHardware = true
+        log("Reading optional hardware identifiers…")
+        if let deviceInfo = device.services?.first(where:{$0.uuid.uuidString == "180A"}) {
+            device.discoverCharacteristics([CBUUID(string:"2A50")],for:deviceInfo)
+        }
+        device.discoverServices([CBUUID(string:HardwareReport.vendorService)])
+    }
     func log(_ message: String) {
         events.insert(Entry(text:message), at:0)
         events = Array(events.prefix(60))
@@ -435,6 +446,7 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         selection=nil; backgroundResult=""; check=BackgroundCheck(); backgrounds=nil; imageIDs=nil; faceIDs=[]; activeFace=nil; faceStatus="Read the installed faces from your watch."
         deadline?.invalidate(); poll?.invalidate(); stale?.invalidate(); retry?.invalidate()
         activityTimer?.invalidate(); firstSync = false; stream = false; fetching = false
+        discoveringHardware = false
         pendingWrites = []; activity = nil; activityStatus = "Waiting for watch"
         timeout?.invalidate(); sent = false; rx = nil; tx = nil
         message = "Connect the watch to measure."
@@ -487,8 +499,11 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         }
     }
     func centralManager(_ c:CBCentralManager, didDiscover p:CBPeripheral, advertisementData a:[String:Any], rssi:NSNumber) {
-        guard phase == .scanning, (a[CBAdvertisementDataLocalNameKey] as? String ?? p.name) == target else { return }
+        guard phase == .scanning, matchesWatchName(cached:p.name,advertised:a[CBAdvertisementDataLocalNameKey] as? String) else { return }
         connect(p)
+    }
+    func matchesWatchName(cached: String?, advertised: String?) -> Bool {
+        !target.isEmpty && (cached == target || advertised == target)
     }
     private func connect(_ p: CBPeripheral) {
         deadline?.invalidate(); radio.stopScan()
@@ -532,6 +547,17 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     }
     func peripheral(_ p:CBPeripheral,didDiscoverServices error:Error?) {
         guard p === device else { return }
+        if discoveringHardware {
+            discoveringHardware = false
+            if let error {
+                log("Hardware service unavailable. " + error.localizedDescription)
+            } else if let service = p.services?.first(where:{$0.uuid.uuidString == HardwareReport.vendorService}) {
+                p.discoverCharacteristics([CBUUID(string:HardwareReport.infoCharacteristic)],for:service)
+            } else {
+                log("Watch did not expose the optional hardware service.")
+            }
+            return
+        }
         if let e = error { hint = e.localizedDescription; log(hint); return }
         hint = "Bluetooth LE • " + target
         for s in p.services ?? [] {
@@ -546,6 +572,12 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         if let e = error { log(e.localizedDescription); return }
         for ch in s.characteristics ?? [] {
             let key = ch.uuid.uuidString
+            let hardwareInfo = s.uuid.uuidString == HardwareReport.vendorService && key == HardwareReport.infoCharacteristic
+            let plugAndPlay = s.uuid.uuidString == "180A" && key == "2A50"
+            if hardwareInfo || plugAndPlay {
+                if ch.properties.contains(.read) { p.readValue(for:ch) }
+                continue
+            }
             guard profile[s.uuid.uuidString]?.contains(key) == true else { continue }
             if key == Packet.rx && ch.properties.contains(.write) {
                 rx = ch
@@ -701,8 +733,10 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         case HardwareReport.infoCharacteristic:
             guard ch.service?.uuid.uuidString == HardwareReport.vendorService else { return }
             hardwareFamilyCode = d.first
+            log("Hardware family read. Copy the report from Device details.")
         case "2A50":
             plugAndPlayID = HardwareReport.plugAndPlay(d)
+            if plugAndPlayID != nil { log("Plug and Play ID read.") }
         case "2A19":
             level = Packet.battery(d); lastBattery = level == nil ? nil : Date()
         case "2A37":
