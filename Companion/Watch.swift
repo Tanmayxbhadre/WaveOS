@@ -238,13 +238,18 @@ final class Watch: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
             guard data.starts(with:[130,15]) else { return }
             let current = Faces.current(data)
             activeFace = current
-            guard current == FaceUpload.slot else {
-                finishUpload("Select the custom face on the watch, then try again.")
+            if task.stage == .verify {
+                if current == FaceUpload.slot {
+                    finishUpload("\(task.name) transfer acknowledged. Check the watch display.")
+                } else {
+                    finishUpload("Upload acknowledged. Select the custom face in the watch’s face picker.")
+                }
+                syncActivity()
                 return
             }
-            if task.stage == .verify {
-                finishUpload("\(task.name) transfer acknowledged. Check the watch display.")
-                syncActivity()
+            guard FaceUpload.acceptsBaseline(current,restoringOriginal:task.isOriginal) else {
+                let reported = current.map { "The watch reported face #\($0)." } ?? "The active face could not be read."
+                finishUpload(reported + " Select the custom face or use Restore Sahyadri.")
                 return
             }
             task.stage = .sending

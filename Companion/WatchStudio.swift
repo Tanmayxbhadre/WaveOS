@@ -7,6 +7,17 @@ final class StudioSession: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
     @Published var message = ""
     @Published var preparing = false
 
+    func restore(on watch: Watch) {
+        guard watch.canUpload, !preparing else { return }
+        message = ""
+        do {
+            guard let template = try WatchFaceTemplate.loadOrChoose() else { return }
+            watch.startUpload(try FaceUpload(data:template))
+        } catch {
+            message = "The verified Sahyadri recovery file could not be loaded."
+        }
+    }
+
     func apply(to watch: Watch) {
         guard let web, !preparing, watch.canUpload else { return }
         preparing = true
@@ -101,6 +112,8 @@ struct WatchStudio: View {
                     Text("Updates the design in custom face #16385.")
                         .font(.caption).foregroundStyle(.secondary)
                     Spacer()
+                    Button("Restore Sahyadri") { session.restore(on:watch) }
+                        .disabled(!watch.canUpload || session.preparing)
                 }
                 if let progress = watch.uploadProgress { ProgressView(value:progress) }
                 if !session.message.isEmpty { Text(session.message).font(.callout) }

@@ -102,6 +102,11 @@ import Foundation
         w.listening=false; w.selection=1; w.clear()
         precondition(w.selection == nil && !w.canSelectFace(1))
         precondition(StudioFace.layoutChecksum(Data("123456789".utf8)) == 0x29b1)
-        print("All 81 checks passed")
+        precondition(FaceUpload.acceptsBaseline(6,restoringOriginal:true))
+        precondition(!FaceUpload.acceptsBaseline(6,restoringOriginal:false))
+        precondition(FaceUpload.acceptsBaseline(16385,restoringOriginal:false))
+        precondition(!FaceUpload.acceptsBaseline(nil,restoringOriginal:true))
+        precondition(!FaceUpload.acceptsBaseline(65535,restoringOriginal:true))
+        print("All 86 checks passed")
     }
 }

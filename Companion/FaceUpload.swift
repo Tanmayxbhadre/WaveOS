@@ -3,12 +3,14 @@ import Foundation
 
 struct FaceUpload {
     static let slot = 16385
+    private static let templateHash = "8feb3a3a6192fbbf8a28d108c96cdcb7cb403d1370c1b8fa52c3d55d7070489a"
     static func isTemplate(_ bytes: Data) -> Bool {
         bytes.count == 227544 && SHA256.hash(data:bytes).map { String(format:"%02x",$0) }.joined()
-            == "8feb3a3a6192fbbf8a28d108c96cdcb7cb403d1370c1b8fa52c3d55d7070489a"
+            == Self.templateHash
     }
 
     let name: String
+    let isOriginal: Bool
     let chunks: [Data]
     var sent = 0
     var acknowledged = -1
@@ -21,16 +23,23 @@ struct FaceUpload {
         guard data.count == 227544 else { throw CocoaError(.fileReadCorruptFile) }
         let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         switch hash {
-        case "8feb3a3a6192fbbf8a28d108c96cdcb7cb403d1370c1b8fa52c3d55d7070489a": name = "Sahyadri"
+        case Self.templateHash: name = "Sahyadri"
         case "eace7d5b9d03ea1101d1f9333d807a082bdea742f7ef1114ac1b41c430a4d479": name = "Tide"
         default: throw CocoaError(.fileReadCorruptFile)
         }
+        isOriginal = hash == Self.templateHash
         chunks = Self.packets(data)
     }
 
     init(template: Data, background: Data, name: String = "Studio face", appearance: WatchAppearance = .init()) throws {
         self.name = name
+        isOriginal = false
         chunks = Self.packets(try StudioFace.replaceBackground(in:template, with:background, appearance:appearance))
+    }
+
+    static func acceptsBaseline(_ current: Int?, restoringOriginal: Bool) -> Bool {
+        guard let current else { return false }
+        return current == slot || (restoringOriginal && (0...6).contains(current))
     }
 
     private static func packets(_ bytes: Data) -> [Data] {
