@@ -5,9 +5,9 @@
 <title>WaveOS Watch Studio</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101617;color:#e8f0ed;font:15px system-ui,sans-serif;color-scheme:dark}main{max-width:960px;margin:auto;padding:clamp(16px,4vw,44px)}h1{font-size:clamp(28px,5vw,46px);letter-spacing:-.05em;margin:0}h2{font-size:17px;margin:0 0 14px}p{color:#aac0b8;line-height:1.5}header{margin-bottom:24px}.workspace{display:grid;grid-template-columns:1.1fr 1fr;gap:16px}.card{border:1px solid #324746;border-radius:22px;background:#172222;padding:22px}.preview{text-align:center;display:grid;align-content:center;justify-items:center;min-width:0;background:radial-gradient(ellipse at 50% 45%,#2f4945,#172222 74%)}canvas{display:block;width:min(100%,300px);height:auto;border:5px solid #53645e;border-radius:23% / 20%;box-shadow:0 16px 34px #080e0e;background:#000;touch-action:none}.buttons{display:flex;flex-wrap:wrap;gap:8px}button,select,input::file-selector-button,a.button{border:1px solid #45605a;background:#233330;border-radius:10px;color:inherit;padding:9px 12px;font:inherit;cursor:pointer}button:hover,a.button:hover{background:#34504a}button[aria-pressed=true]{border-color:#8fe4c3;color:#a9f3d4}.primary{background:#9be6c6;color:#112520;font-weight:650}.primary:hover{color:#fff}a.button{text-decoration:none;display:inline-block}[hidden]{display:none!important}fieldset{border:0;border-top:1px solid #324746;margin:18px 0 0;padding:12px 0 0}legend{padding-right:8px;font-weight:650}label{display:block;margin:9px 0}input[type=range]{width:100%;accent-color:#9be6c6}input[type=file]{max-width:100%}input[type=color]{vertical-align:middle;margin-left:8px}footer{margin-top:16px}#status{min-height:1.5em}small{color:#aac0b8}@media(max-width:660px){.workspace{grid-template-columns:1fr}.card{padding:16px}}
-</style>
+.companion .browser-only,.app-only{display:none}.companion .app-only{display:block}</style>
 <main>
-<header><h1>WaveOS Watch Studio</h1><p>Design a face for the Wave Neo Plus and export its background for Crest.</p></header>
+<header><h1>WaveOS Watch Studio</h1><p class="browser-only">Design a face for the Wave Neo Plus and export its background.</p><p class="app-only">Choose a background for your watch. Arrange the clock and date to preview your design.</p></header>
 <div class="workspace">
 <section class="card preview" aria-label="Watch preview">
 <canvas id="preview" width="240" height="282" aria-label="Live preview. Use the position sliders to move the time and date with a keyboard."></canvas>
@@ -35,7 +35,7 @@
 <a id="save" class="button" download="WaveOS-design.json">Save design</a>
 <button id="load">Open design</button><input id="project" type="file" accept=".json,application/json" hidden>
 </div>
-<p>In Crest, open My creation and import the PNG under Background. Set the time and date placement in Crest before applying the face.</p>
+<p class="browser-only">Export the background if you want to use it in a different editor.</p>
 <small>The PNG contains the background. The design file preserves your preview settings.</small>
 <p id="status" aria-live="polite"></p></footer>
 </main>

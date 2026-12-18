@@ -25,6 +25,20 @@ extension View {
 }
 private struct FaceUploadControls: View {
     @ObservedObject var w: Watch
+    private func prepare(_ design: Wallpaper) {
+        w.uploadError = ""
+        do {
+            guard let template = try WatchFaceTemplate.loadOrChoose() else { return }
+            if design == .sahyadri {
+                w.pendingUpload = try FaceUpload(data:template)
+            } else {
+                w.pendingUpload = try FaceUpload(template:template,background:design.png(),name:design.rawValue)
+            }
+        } catch {
+            w.uploadError = "Could not load the verified face template."
+        }
+    }
+
     var body: some View {
         VStack(alignment:.leading,spacing:8) {
             Divider()
@@ -32,18 +46,8 @@ private struct FaceUploadControls: View {
                 Text("Custom face #16385").font(.headline)
                 Spacer()
                 Menu("Apply to Watch") {
-                    Button("Choose verified face file…") {
-                        let panel = NSOpenPanel()
-                        panel.canChooseDirectories = false
-                        panel.allowsMultipleSelection = false
-                        if panel.runModal() == .OK, let url = panel.url {
-                            do {
-                                let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
-                                guard size == 227544 else { throw CocoaError(.fileReadCorruptFile) }
-                                w.pendingUpload = try FaceUpload(data: Data(contentsOf:url))
-                                w.uploadError = ""
-                            } catch { w.uploadError = "Choose the verified Sahyadri or Tide test file." }
-                        }
+                    ForEach(Wallpaper.allCases,id: \.rawValue) { design in
+                        Button(design.rawValue) { prepare(design) }
                     }
                 }.disabled(!w.canUpload)
             }

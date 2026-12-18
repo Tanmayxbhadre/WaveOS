@@ -28,8 +28,8 @@ struct FaceUpload {
         chunks = Self.packets(data)
     }
 
-    init(template: Data, background: Data) throws {
-        name = "Studio background"
+    init(template: Data, background: Data, name: String = "Studio background") throws {
+        self.name = name
         chunks = Self.packets(try StudioFace.replaceBackground(in:template, with:background))
     }
 

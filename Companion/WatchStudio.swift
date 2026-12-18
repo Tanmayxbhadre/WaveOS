@@ -7,33 +7,6 @@ final class StudioSession: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
     @Published var message = ""
     @Published var pending: FaceUpload?
 
-    private var templateURL: URL {
-        FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0]
-            .appendingPathComponent("WaveOS",isDirectory:true)
-            .appendingPathComponent("SahyadriTemplate.bin")
-    }
-
-    private func template() throws -> Data? {
-        if let saved = try? readTemplate(templateURL) { return saved }
-        let panel = NSOpenPanel()
-        panel.message = "Choose sahyadri-captured.bin to set up Studio uploads."
-        panel.allowedContentTypes = [.data]
-        guard panel.runModal() == .OK, let url=panel.url else { return nil }
-        let data = try readTemplate(url)
-        try FileManager.default.createDirectory(at:templateURL.deletingLastPathComponent(),withIntermediateDirectories:true)
-        try data.write(to:templateURL,options:.atomic)
-        return data
-    }
-
-    private func readTemplate(_ url: URL) throws -> Data {
-        guard try url.resourceValues(forKeys:[.fileSizeKey]).fileSize == 227544 else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        let bytes = try Data(contentsOf:url)
-        guard FaceUpload.isTemplate(bytes) else { throw CocoaError(.fileReadCorruptFile) }
-        return bytes
-    }
-
     func prepare() {
         guard let web else { return }
         message = ""
@@ -48,7 +21,7 @@ final class StudioSession: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
             }
             let original: Data
             do {
-                guard let data = try self.template() else { return }
+                guard let data = try WatchFaceTemplate.loadOrChoose() else { return }
                 original = data
             } catch {
                 self.message = "Choose the verified Sahyadri capture and make sure WaveOS can save to Application Support."
@@ -93,7 +66,11 @@ private struct StudioWebPage: NSViewRepresentable {
     let session: StudioSession
     let page: URL
     func makeNSView(context: Context) -> WKWebView {
-        let web = WKWebView()
+        let config = WKWebViewConfiguration()
+        let embedded = WKUserScript(source:"document.documentElement.classList.add('companion');",
+                                    injectionTime:.atDocumentEnd,forMainFrameOnly:true)
+        config.userContentController.addUserScript(embedded)
+        let web = WKWebView(frame:.zero,configuration:config)
         web.uiDelegate = session
         web.navigationDelegate = session
         session.web = web
@@ -122,9 +99,7 @@ struct WatchStudio: View {
                         Button("Refresh faces"){watch.readFaces()}
                     }
                     Spacer()
-                    if let page {
-                        Button("Open in Browser") { NSWorkspace.shared.open(page) }
-                    }
+
                 }
                 if let progress = watch.uploadProgress { ProgressView(value:progress) }
                 if !session.message.isEmpty { Text(session.message).font(.callout) }

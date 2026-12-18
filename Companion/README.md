@@ -1,4 +1,4 @@
-# WaveOS Companion 0.13
+# WaveOS Companion 0.14
 
 Made for the Apple silicon Mac and your Wave Neo Plus. Requires macOS 14 or newer. The bundled app is locally signed and has no Apple notarization. To rebuild from the included source with Apple Command Line Tools, open Terminal in this folder and run:
 
@@ -67,3 +67,10 @@ The two files are local to the original test and are excluded from this reposito
 Connect the watch and select custom face #16385 on the watch. Open Studio, choose or import a background, then click Apply Background to Watch. If the button is unavailable, click Refresh faces. On first use select the verified sahyadri-captured.bin. WaveOS validates the exact template and stores a private copy under Application Support.
 
 Studio sends the 240 × 282 background to slot #16385 using the proven transfer. The template controls watch typography, clock and date position. The editable preview layout remains in the Studio design file. Export Background PNG and Save Design remain available for browser use.
+
+
+## Companion workflow in 0.14
+
+Open Faces → Apply to Watch and choose Sahyadri or Tide. To apply your own background, open Studio, import the photo and use Apply Background to Watch. Both use the same verified template and transfer control. The watch must have custom face #16385 active. Text edits in Studio are preview settings.
+
+A personal build may include the verified template as an app resource. The public source and generic build exclude the captured binary. The generic app uses the existing private template in Application Support, or prompts once to set it up.

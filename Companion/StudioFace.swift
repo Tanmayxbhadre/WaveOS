@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import CoreGraphics
 import ImageIO
@@ -42,5 +43,37 @@ enum StudioFace {
             }
         }
         return result
+    }
+}
+
+
+enum WatchFaceTemplate {
+    private static var savedURL: URL {
+        FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0]
+            .appendingPathComponent("WaveOS",isDirectory:true)
+            .appendingPathComponent("SahyadriTemplate.bin")
+    }
+
+    private static func read(_ url: URL) throws -> Data {
+        guard try url.resourceValues(forKeys:[.fileSizeKey]).fileSize == 227544 else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        let data = try Data(contentsOf:url)
+        guard FaceUpload.isTemplate(data) else { throw CocoaError(.fileReadCorruptFile) }
+        return data
+    }
+
+    static func loadOrChoose() throws -> Data? {
+        if let bundled = Bundle.main.url(forResource:"SahyadriTemplate",withExtension:"bin"),
+           let data = try? read(bundled) { return data }
+        if let data = try? read(savedURL) { return data }
+
+        let panel = NSOpenPanel()
+        panel.message = "Choose the original Sahyadri capture to set up direct watch uploads."
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+        let data = try read(url)
+        try FileManager.default.createDirectory(at:savedURL.deletingLastPathComponent(),withIntermediateDirectories:true)
+        try data.write(to:savedURL,options:.atomic)
+        return data
     }
 }
