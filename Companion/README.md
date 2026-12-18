@@ -1,4 +1,4 @@
-# WaveOS Companion 0.18
+# WaveOS Companion 0.19
 
 Made for the Apple silicon Mac and your Wave Neo Plus. Requires macOS 14 or newer. The bundled app is locally signed and has no Apple notarization. To rebuild from the included source with Apple Command Line Tools, open Terminal in this folder and run:
 
@@ -94,3 +94,8 @@ Studio regenerates the little-endian CRC-16/CCITT-FALSE at bytes 6–7 from byte
 ## Restore the custom face in 0.18
 
 Studio → Restore Sahyadri reloads the exact original face while a known factory face #0–#6 or custom slot #16385 is active. Studio edits still require the custom face to be active. If the watch acknowledges recovery and stays on the factory face, open its face picker and select Sahyadri. The factory-active recovery path requires its first test on the watch.
+
+
+## Studio details in 0.19
+
+Classic, Lower, Split and Clock only configure the live widget positions and date visibility. Move the widgets with sliders or drag them. Sliders show the selected values. Rounded and digit spacing update the native clock glyphs and digit positions. Adjust the artwork tint, label size and label position in Background details. Apply to Watch sends both the edited live settings and the artwork.

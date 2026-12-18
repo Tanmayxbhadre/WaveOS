@@ -5,7 +5,7 @@
 <title>WaveOS Watch Studio</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101617;color:#e8f0ed;font:15px system-ui,sans-serif;color-scheme:dark}main{max-width:960px;margin:auto;padding:clamp(16px,4vw,44px)}h1{font-size:clamp(28px,5vw,46px);letter-spacing:-.05em;margin:0}h2{font-size:17px;margin:0 0 14px}p{color:#aac0b8;line-height:1.5}header{margin-bottom:24px}.workspace{display:grid;grid-template-columns:1.1fr 1fr;gap:16px}.card{border:1px solid #324746;border-radius:22px;background:#172222;padding:22px}.preview{text-align:center;display:grid;align-content:center;justify-items:center;min-width:0;background:radial-gradient(ellipse at 50% 45%,#2f4945,#172222 74%)}canvas{display:block;width:min(100%,300px);height:auto;border:5px solid #53645e;border-radius:23% / 20%;box-shadow:0 16px 34px #080e0e;background:#000;touch-action:none}.buttons{display:flex;flex-wrap:wrap;gap:8px}button,select,input::file-selector-button,a.button{border:1px solid #45605a;background:#233330;border-radius:10px;color:inherit;padding:9px 12px;font:inherit;cursor:pointer}button:hover,a.button:hover{background:#34504a}button[aria-pressed=true]{border-color:#8fe4c3;color:#a9f3d4}.primary{background:#9be6c6;color:#112520;font-weight:650}.primary:hover{color:#fff}a.button{text-decoration:none;display:inline-block}[hidden]{display:none!important}fieldset{border:0;border-top:1px solid #324746;margin:18px 0 0;padding:12px 0 0}legend{padding-right:8px;font-weight:650}label{display:block;margin:9px 0}input[type=range]{width:100%;accent-color:#9be6c6}input[type=file]{max-width:100%}input[type=color]{vertical-align:middle;margin-left:8px}footer{margin-top:16px}#status{min-height:1.5em}small{color:#aac0b8}@media(max-width:660px){.workspace{grid-template-columns:1fr}.card{padding:16px}}
-.companion .browser-only,.app-only{display:none}.companion .app-only{display:block}</style>
+.companion .browser-only,.app-only{display:none}.companion .app-only{display:block}output{float:right;color:#97e4c5;font-variant-numeric:tabular-nums}.workspace{align-items:start}.preview{position:sticky;top:12px}@media(max-width:660px){.preview{position:static}}</style>
 <main>
 <header><h1>WaveOS Watch Studio</h1><p class="browser-only">Design a face for the Wave Neo Plus and export its background.</p><p class="app-only">Design the live clock, date and background for your watch.</p></header>
 <div class="workspace">
@@ -29,9 +29,13 @@
 <label for="size">Text size</label><input type="range" id="size" min="10" max="100">
 </fieldset>
 <fieldset class="app-only"><legend>Live clock and date</legend>
+<div class="buttons" aria-label="Clock and date layouts">
+<button data-layout="classic">Classic</button><button data-layout="lower">Lower</button><button data-layout="split">Split</button><button data-layout="minimal">Clock only</button>
+</div>
 <label>Clock colour <input id="clockColour" type="color"></label>
-<label>Clock typeface <select id="clockStyle"><option value="original">Original</option><option value="serif">Serif</option><option value="mono">Mono</option></select></label>
+<label>Clock typeface <select id="clockStyle"><option value="original">Original</option><option value="serif">Serif</option><option value="mono">Mono</option><option value="rounded">Rounded</option></select></label>
 <label for="clockScale">Clock size</label><input type="range" id="clockScale" min="65" max="100">
+<label for="digitSpacing">Digit spacing</label><input type="range" id="digitSpacing" min="0" max="8">
 <label>Date colour <input id="dateColour" type="color"></label>
 <label><input id="showDate" type="checkbox"> Show date on watch</label>
 <label for="clockX">Clock left or right</label><input type="range" id="clockX" min="-40" max="40">
@@ -43,9 +47,13 @@
 <label>Frame colour <input id="frameColour" type="color"></label>
 <label for="frameWidth">Frame width</label><input id="frameWidth" type="range" min="0" max="12">
 <label for="shade">Background dimming</label><input id="shade" type="range" min="0" max="70">
-<label>Bottom label <input id="caption" maxlength="24" placeholder="Optional"></label>
+<label>Photo tint <input id="tintColour" type="color"></label>
+<label for="tintStrength">Tint strength</label><input type="range" id="tintStrength" min="0" max="65">
+<label>Label <input id="caption" maxlength="24" placeholder="Optional"></label>
 <label>Label font <select id="captionFont"><option value="system">Sans</option><option value="serif">Serif</option><option value="mono">Mono</option></select></label>
 <label>Label colour <input id="captionColour" type="color"></label>
+<label for="captionSize">Label size</label><input type="range" id="captionSize" min="10" max="30">
+<label for="captionY">Label vertical position</label><input type="range" id="captionY" min="24" max="256">
 </fieldset>
 </section>
 </div>
@@ -69,8 +77,9 @@ const inCompanion = () => document.documentElement.classList.contains("companion
 function watchAppearance(raw = {}) {
     return {
         ...Object.fromEntries(Object.entries(watchOffsets).map(([key,[low,high]])=>[key,sliderOr(raw[key],low,high)])),
-        clockStyle:["original","serif","mono"].includes(raw.clockStyle)?raw.clockStyle:"original",
+        clockStyle:["original","serif","mono","rounded"].includes(raw.clockStyle)?raw.clockStyle:"original",
         clockScale:Number.isFinite(raw.clockScale)?sliderOr(raw.clockScale,65,100):100,
+        digitSpacing:sliderOr(raw.digitSpacing,0,8),
         clockColour:colourOr(raw.clockColour,"#ffffff"),dateColour:colourOr(raw.dateColour,"#ffffff"),
         showDate:raw.showDate!==false
     };
@@ -80,7 +89,10 @@ function artwork(raw = {}) {
         frameColour:colourOr(raw.frameColour,"#ffffff"),frameWidth:sliderOr(raw.frameWidth,0,12),
         shade:sliderOr(raw.shade,0,70),caption:typeof raw.caption==="string"?raw.caption.slice(0,24):"",
         captionFont:Object.hasOwn(fonts,raw.captionFont)?raw.captionFont:"system",
-        captionColour:colourOr(raw.captionColour,"#ffffff")
+        captionColour:colourOr(raw.captionColour,"#ffffff"),
+        captionSize:Number.isFinite(raw.captionSize)?sliderOr(raw.captionSize,10,30):15,
+        captionY:Number.isFinite(raw.captionY)?sliderOr(raw.captionY,24,256):251,
+        tintColour:colourOr(raw.tintColour,"#63dfd3"),tintStrength:sliderOr(raw.tintStrength,0,65)
     };
 }
 function normalise(raw) {
@@ -127,6 +139,13 @@ function paintBackground() {
         backdrop.fillStyle="rgba(0,0,0,"+(style.shade/100)+")";
         backdrop.fillRect(0,0,240,282);
     }
+    if(style.tintStrength){
+        backdrop.save();
+        backdrop.globalAlpha=style.tintStrength/100;
+        backdrop.fillStyle=style.tintColour;
+        backdrop.fillRect(0,0,240,282);
+        backdrop.restore();
+    }
     if(style.frameWidth){
         const inset=style.frameWidth+2;
         backdrop.strokeStyle=style.frameColour;
@@ -136,11 +155,11 @@ function paintBackground() {
         backdrop.stroke();
     }
     if(style.caption){
-        backdrop.font="600 15px "+fonts[style.captionFont];
+        backdrop.font="600 "+style.captionSize+"px "+fonts[style.captionFont];
         backdrop.fillStyle=style.captionColour;
         backdrop.textAlign="center";
         backdrop.textBaseline="middle";
-        backdrop.fillText(style.caption,120,251,204);
+        backdrop.fillText(style.caption,120,style.captionY,204);
     }
     by("export").href=background.toDataURL("image/png");
 }
@@ -175,10 +194,13 @@ function draw() {
     if(inCompanion()) {
         const w=design.watch;
         context.textAlign="center";context.textBaseline="middle";
-        context.font="600 "+(33*w.clockScale/100)+"px "+({original:"system-ui",serif:"Georgia,serif",mono:"monospace"}[w.clockStyle]);
+        context.font="600 "+(33*w.clockScale/100)+"px "+({original:"system-ui",serif:"Georgia,serif",mono:"monospace",rounded:"Avenir Next,system-ui"}[w.clockStyle]);
         context.fillStyle=w.clockColour;
-        const time = new Intl.DateTimeFormat(undefined,{hour:"2-digit",minute:"2-digit",hour12:false}).format(now);
-        context.fillText(time,126+w.clockX,57+w.clockY,95);
+        const yy=57+w.clockY;
+        const digits=String(now.getHours()).padStart(2,"0")+String(now.getMinutes()).padStart(2,"0");
+        const positions=[90.5,111.5,139.5,160.5], gaps=[-2,-1,1,2];
+        [...digits].forEach((digit,i)=>context.fillText(digit,positions[i]+w.clockX+gaps[i]*w.digitSpacing,yy,21));
+        context.fillText(":",126+w.clockX,yy,9);
         if(w.showDate) {
             context.font="600 13px system-ui";
             context.fillStyle=w.dateColour;
@@ -194,6 +216,26 @@ function draw() {
         context.fillText(text,layer.x,layer.y,228);
     }
 }
+const rangeLabels = new Map();
+for(const input of document.querySelectorAll("input[type=range]")){
+    const label=document.querySelector('label[for="'+input.id+'"]');
+    if(!label) continue;
+    const value=document.createElement("output");
+    value.setAttribute("for",input.id);
+    label.append(value);
+    rangeLabels.set(input.id,value);
+    input.addEventListener("input",()=>value.textContent=input.value);
+}
+const layouts={
+    classic:{clockX:0,clockY:0,dateX:0,dateY:0,showDate:true},
+    lower:{clockX:0,clockY:110,dateX:0,dateY:100,showDate:true},
+    split:{clockX:-29,clockY:15,dateX:36,dateY:10,showDate:true},
+    minimal:{clockX:0,clockY:35,dateX:0,dateY:0,showDate:false}
+};
+for(const button of document.querySelectorAll("[data-layout]")) button.onclick=()=>{
+    Object.assign(design.watch,layouts[button.dataset.layout]);
+    sync();
+};
 function sync() {
     for(const [key,value] of Object.entries(design.watch)) {
         if(key==="showDate") by(key).checked=value;
@@ -203,6 +245,7 @@ function sync() {
     for(const name of ["font","colour"]) by(name).value=design[name];
     by("dateVisible").checked=design.dateVisible;
     for(const name of ["x","y","size"]) by(name).value=design[by("layer").value][name];
+    for(const [key,value] of rangeLabels) value.textContent=by(key).value;
     for(const button of document.querySelectorAll("[data-art]")) button.setAttribute("aria-pressed",button.dataset.art===design.art);
     draw();
 }

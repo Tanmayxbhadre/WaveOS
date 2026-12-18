@@ -1,4 +1,4 @@
-# WaveOS Core 0.3
+# WaveOS Core 0.4
 Open WaveOS.html in a recent browser offline or launch WaveSimulator.app on the development Mac. The Mac wrapper is locally signed only. The display sleeps after 60 seconds by default. Tap to wake, tap again for apps. Drag left to cycle ten faces. Sahyadri follows Grid. Drag down for quick controls. Drag right to go back. Escape acts like the side button. Restart clears timers but retains preferences. Alerts are visual only.
 
 ## Architecture
@@ -17,3 +17,10 @@ WA36V1 v0.2, firmware v0.00.50. The supplied 0xFFF1 read starts with 0x0B. RealS
 - https://github.com/MinatiScape/boat-crest/blob/master/sources/com/realsil/sdk/dfu/DfuConstants.java
 - https://github.com/MinatiScape/boat-crest/blob/master/sources/com/realsil/sdk/dfu/model/DeviceInfo.java
 - https://www.gizbot.com/new-wearables/boat-wave-neo-plus-662/
+
+
+## Board interface in 0.4
+
+The Cortex-M4 reference wrapper uses board_runtime.c for boot and events. The same runtime accepts time and date samples and writes the Grid face as RGB565 rows through a synchronous callback. The host test exercises boot, changing the live clock, opening apps, sleeping, waking and routing the native renderer. The build links the ARM ELF and runs this host test. It does not execute the Cortex-M4 image on WA36V1.
+
+The next physical-port dependency is exact board identification for WA36V1 revision v0.2 and an official recovery procedure. Collect the board or SoC part number and the display and touch controller markings before choosing an SDK or implementing physical drivers. The virtual memory addresses are for the reference build only.

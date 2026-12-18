@@ -11,6 +11,7 @@ struct WatchAppearance: Codable {
     var dateY = 0
     var clockStyle = "original"
     var clockScale = 100
+    var digitSpacing = 0
     var clockColour = "#ffffff"
     var dateColour = "#ffffff"
     var showDate = true
@@ -18,7 +19,7 @@ struct WatchAppearance: Codable {
     var valid: Bool {
         (-40...40).contains(clockX) && (-28...120).contains(clockY) &&
         (-40...40).contains(dateX) && (-45...140).contains(dateY) &&
-        ["original","serif","mono"].contains(clockStyle) && (65...100).contains(clockScale) &&
+        ["original","serif","mono","rounded"].contains(clockStyle) && (65...100).contains(clockScale) && (0...8).contains(digitSpacing) &&
         Self.rgb(clockColour) != nil && Self.rgb(dateColour) != nil
     }
 
@@ -143,7 +144,10 @@ enum StudioFace {
             }
         }
         // Four live time digits, then weekday, two day digits and month.
-        shift([0x21f,0x232,0x245,0x258],appearance.clockX,appearance.clockY)
+        let clockRecords = [0x21f,0x232,0x245,0x258]
+        for (record,multiplier) in zip(clockRecords,[-2,-1,1,2]) {
+            shift([record],appearance.clockX + multiplier * appearance.digitSpacing,appearance.clockY)
+        }
         shift([0x26b,0x27a,0x28d,0x2a0],appearance.dateX,appearance.dateY)
         func recolour(_ descriptors: ClosedRange<Int>,_ hex: String,_ visible: Bool) {
             guard let rgb = WatchAppearance.rgb(hex), rgb != 0xffffff || !visible else { return }
@@ -200,7 +204,8 @@ enum StudioFace {
               let pixels = context.data else { return nil }
         context.setFillColor(gray:0,alpha:1)
         context.fill(CGRect(x:0,y:0,width:width,height:height))
-        let family = appearance.clockStyle == "serif" ? "Georgia-Bold" : "Menlo-Bold"
+        let families = ["serif":"Georgia-Bold", "mono":"Menlo-Bold", "rounded":"AvenirNext-DemiBold"]
+        guard let family = families[appearance.clockStyle] else { return nil }
         let font = CTFontCreateWithName(family as CFString,32,nil)
         let text = NSAttributedString(string:String(digit),attributes:[
             NSAttributedString.Key(kCTFontAttributeName as String):font,

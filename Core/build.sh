@@ -9,3 +9,5 @@ clang -Os -Wall -Werror -ffreestanding -target arm-none-eabi -mcpu=cortex-m4 -mt
 "$L" -flavor gnu -T virtual.ld build/board.o -o build/virtual-only.elf
 python3 -c 'import base64,pathlib as p; P=p.Path; P("WaveOS.html").write_text(P("shell.html").read_text().replace("@ART@",P("../Companion/Collection.html").read_text().split("<script id=\"art\">")[1].split("</script>")[0]).replace("@WASM@",base64.b64encode(P("build/core.wasm").read_bytes()).decode()))'
 node tests.js
+clang -Wall -Werror -fsanitize=address,undefined board_test.c -o build/board-test
+build/board-test
